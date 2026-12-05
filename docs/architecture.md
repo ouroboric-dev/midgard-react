@@ -50,7 +50,8 @@ change proposal `2026-10-17-realm-leaf-naming`).
   pathspec a line: the CI and dev container (`.github/`, `.devcontainer/`), `.pre-commit-config.yaml`, the
   markdown, YAML, shell and secret-scan configs, and the licensing files. `web-protected.sh`, the first step of
   every rung, adds the web names (`.npmrc`, `eslint.config.*`, `.eslintrc*`, `tsconfig*.json`, `vite.config.*`,
-  `vitest.config.*`, `vitest.workspace.*`, `playwright.config.*`, and the theme generator `theme.mjs`) and refuses a task's change to any of them:
+  `vitest.config.*`, `vitest.workspace.*`, `playwright.config.*`, the theme generator `theme.mjs` and the base
+  components' `src/components/ui/recipes.css`) and refuses a task's change to any of them:
   added, changed, deleted, moved, swapped for a symlink, untracked or ignored by `.gitignore`, against `main`.
   `main` is the branch: a tag or another ref called `main` does not count. The `**/` entries skip
   `node_modules/`, where installed packages keep config files of their own, in the listing of untracked files
@@ -76,7 +77,9 @@ change proposal `2026-10-17-realm-leaf-naming`).
   icon): their recipes are one stylesheet, `recipes.css`, in Tailwind's components layer, written with the theme's
   properties and the recipes' own numbers, as the design input's `reference/components.css` builds them (where the
   token contract's text and the reference differ, the reference is followed, since the product is compared with it).
-  The one recipe shadow, the framed image's, is `--frame-shadow`, which `theme.mjs` writes. `src/lib/design.ts` reads
+  The one recipe shadow, the framed image's, is `--frame-shadow`, which `theme.mjs` writes. A task may not change
+  `recipes.css` (`web-protected.sh`): its numbers are the recipes' own, which no token names and the token check does
+  not judge. A component of the product's own gets its recipe in a stylesheet of its own. `src/lib/design.ts` reads
   the company's variants (`design/tokens.json`, its `components` key only, so nothing else of the file is bundled)
   and the logo (`design/logo/logo.svg`, `logo-dark.svg`) with Vite's globs, which match nothing while there is no
   `design/`: the template then builds with each component's first variant and the product's name for a logo. A
@@ -85,6 +88,16 @@ change proposal `2026-10-17-realm-leaf-naming`).
   light or dark; no page links to it. Each specimen carries `data-component`, `data-variant`, `data-state` (and
   `data-tone` on a message); inner parts carry `data-part`. A `data-state` of `hover`, `active` or `focus` draws as
   the pseudo-class does.
+- The UI checks (spec §9.5): `web-tokens.sh` (the check `tokens`, first in the ladder) installs nothing and runs
+  nothing of the leaf; its reader is `devcontainer/checks/lib/tokens.mjs` (Node's standard library). Design copy:
+  the sha256 of `design/`, computed as Odin computes it, must be the one Odin gives in `YGG_DESIGN_SHA256` from the
+  run's record; with none given the check fails, and a link or a git file in `design/` fails it. Token use: no colour
+  (hex, a colour function, a named colour in a style), font family, font size, radius, shadow or duration written as
+  a value, in CSS, in a style a script or a page names, in a Tailwind arbitrary value, or in a stock class that holds
+  one; a custom property the source defines is judged where such a value reads it. It reads `src/` (not the generated
+  `src/theme.css`, while the leaf has `theme.mjs`), `index.html`, the sheets, pages and scripts of `public/`, and any
+  file of the leaf those import. No file or comment of the leaf configures or silences it. It reads text: a value
+  put together at run time, and numbers that are none of these (widths, border widths, offsets), it does not find.
 - `templates/web/`: the leaf a new web app starts from: Vite, React, TypeScript, Tailwind, TanStack Router
   and Query, a typed client for the contract, a tested component and a Playwright spec. It also holds the
   leaf run contract's `run.sh` (change proposal `2026-10-21-leaf-run-contract`): with `PORT` set it builds the

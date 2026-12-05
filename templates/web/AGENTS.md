@@ -40,7 +40,7 @@ This file only adds rules for this leaf. Read `docs/` for the design; this file 
 - Accessible by default: real buttons and links, labels on inputs, text alternatives.
 - **Do not change the files that configure the checks.** They are `.github/`, `.devcontainer/`,
   `.pre-commit-config.yaml`, `.npmrc`, `eslint.config.*`, `.eslintrc*`, `tsconfig*.json`, `vite.config.*`,
-  `vitest.config.*`, `vitest.workspace.*`, `playwright.config.*`, `theme.mjs`, `.markdownlint*`, `.yamllint`, `.yamllint.yaml`, `.yamllint.yml`,
+  `vitest.config.*`, `vitest.workspace.*`, `playwright.config.*`, `theme.mjs`, `src/components/ui/recipes.css`, `.markdownlint*`, `.yamllint`, `.yamllint.yaml`, `.yamllint.yml`,
   `.shellcheckrc`, `shellcheckrc`, `.gitleaks.toml`, `.gitleaksignore`, `REUSE.toml`, `.reuse/`, `LICENSES/`, `LICENSE` and `*.license`, and the
   scripts in `package.json`. The factory refuses a task that adds, changes, deletes or links one. If a check
   is wrong, say so in your report; do not edit the file.
@@ -59,7 +59,9 @@ This file only adds rules for this leaf. Read `docs/` for the design; this file 
   change it. `theme.mjs` makes `src/theme.css` from it (`npm run dev` and `build` run it; the file is not
   committed). Use the theme's names, not literal values: shadcn/ui colours (`bg-primary`, `text-muted-foreground`),
   `text-body`, `font-heading`, `rounded-button`, `shadow-card`, spacing steps `p-s3`. Tailwind's stock palette,
-  sizes, corners and depths are not there.
+  sizes, corners and depths are not there. The factory's first check refuses a literal colour, font family, font
+  size, radius, shadow or duration anywhere in the source (tests too), a stock class that holds one (`rounded-full`,
+  `duration-150`, `animate-spin`, `drop-shadow-lg`), and any change to `design/`.
 - `src/api/schema.d.ts`: generated from the contract.
 - `contracts/`: the API contract. `e2e/`: Playwright specs.
 - `init.sh` installs the packages. `run.sh` starts the leaf: `PORT=3000 ./run.sh` builds the bundle and serves

@@ -66,10 +66,13 @@ run), a real store is behind `/<bucket>/` through the app's port: use it and stu
   the lint, licence and base-CI files (`.markdownlint*`, `.yamllint`, `.yamllint.yaml`, `.yamllint.yml`, `.shellcheckrc`, `shellcheckrc`, `.gitleaks.toml`, `.gitleaksignore`,
   `REUSE.toml`, `.reuse/`, `LICENSES/`, `LICENSE`, `*.license`), the tool configs (`.npmrc`,
   `eslint.config.*`, `.eslintrc*`, `tsconfig*.json`, `vite.config.*`, `vitest.config.*`,
-  `vitest.workspace.*`, `playwright.config.*`), `theme.mjs`, the versions or
+  `vitest.workspace.*`, `playwright.config.*`), `theme.mjs`, the base components' recipes
+  (`src/components/ui/recipes.css`; a component of your own gets its styles in a stylesheet of its own), the versions or
   scripts in `package.json`, or any script or tool that checks your work. The first check refuses the change and
   names the file. If a check seems wrong, say so in your summary and leave it as it is.
 - Do not change the design input in `design/`: the factory writes it, and `theme.mjs` makes the theme from it.
+- Do not set a colour, font family, font size, radius, shadow or duration of your own in the source: use the
+  theme's names. The first check refuses a literal, and a changed `design/`, and names the file and line.
 - Do not read or change files outside this repository.
 
 ## Your answer

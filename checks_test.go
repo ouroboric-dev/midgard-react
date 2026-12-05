@@ -831,14 +831,16 @@ func packRungs(t *testing.T) []string {
 const refusal = "this task changes files the checks rely on"
 
 // wentOn says that a rung passed its protected step and carried on: it installed (npm ci), or for web-deps
-// printed the policy header that comes before its install.
+// printed the policy header that comes before its install, or for web-tokens, which installs nothing, the header
+// of its own first step.
 func wentOn(out string, bin string) bool {
-	return strings.Contains(calls(bin), "npm ci") || strings.Contains(out, "== dependency policy")
+	return strings.Contains(calls(bin), "npm ci") || strings.Contains(out, "== dependency policy") || strings.Contains(out, "== design copy and token use")
 }
 
 // webProtected are the names the web realm adds to the shared list (protected-common).
 var webProtected = []string{":(glob)**/.npmrc", ":(glob)**/eslint.config.*", ":(glob)**/.eslintrc*", ":(glob)**/tsconfig*.json",
-	":(glob)**/vite.config.*", ":(glob)**/vitest.config.*", ":(glob)**/vitest.workspace.*", ":(glob)**/playwright.config.*", "theme.mjs"}
+	":(glob)**/vite.config.*", ":(glob)**/vitest.config.*", ":(glob)**/vitest.workspace.*", ":(glob)**/playwright.config.*", "theme.mjs",
+	"src/components/ui/recipes.css"}
 
 // commonProtected is what protected-common must name. The test reads the file for the cases, so this list is what
 // stops a line taken out of the file from taking its cases with it.

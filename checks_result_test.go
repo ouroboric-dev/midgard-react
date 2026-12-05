@@ -1,6 +1,8 @@
 package midgard
 
 import (
+	"crypto/sha256"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -123,7 +125,16 @@ func TestEveryCheckWritesATypedResult(t *testing.T) {
 	apiBreaks := func(t *testing.T) []string { return append(ports(t), "YGG_WEB_DIR=.", "YGG_API_DIR=api") }
 	// names is what the converter's output holds when the tool gives no test id or location: osv and npm audit name the
 	// package, oasdiff the path, vacuum the contract file, and a tdd refusal the file.
+	// web-tokens compares design/ with the hash the run gives it: the fixtures' design/ is one file.
+	design := func(t *testing.T) []string {
+		b, err := os.ReadFile(filepath.Join("testdata", "checks", "web-tokens", "pass", "leaf", "design", "tokens.css"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return []string{designEnv + "=" + fmt.Sprintf("%x", sha256.Sum256(append(fmt.Appendf(nil, "tokens.css\x00%d\x00", len(b)), b...)))}
+	}
 	cases := []typedCase{
+		{"web-tokens", "pass", true, false, "", design}, {"web-tokens", "fail", false, true, "", design},
 		{"web-static", "pass", true, false, "", nil}, {"web-static", "fail", false, true, "", nil},
 		{"web-unit", "pass", true, false, "", nil}, {"web-unit", "fail", false, true, "", nil},
 		{"web-tdd", "pass", true, false, "", nil}, {"web-tdd", "fail", false, false, "src/b.ts", nil},
