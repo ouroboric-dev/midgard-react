@@ -5,8 +5,8 @@
   "type": "module",
   "engines": { "node": ">=22.12" },
   "scripts": {
-    "dev": "vite",
-    "build": "tsc --noEmit && vite build",
+    "dev": "node theme.mjs && vite",
+    "build": "node theme.mjs && tsc --noEmit && vite build",
     "preview": "vite preview",
     "lint": "eslint --no-config-lookup -c eslint.config.js .",
     "typecheck": "tsc --noEmit",

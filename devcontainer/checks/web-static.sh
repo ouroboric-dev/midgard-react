@@ -23,6 +23,7 @@ echo "== npm ci"
 ygg_logged build "npm ci failed" npm ci --ignore-scripts --no-audit --no-fund
 ygg_stage build "the baked tool configs could not be installed in the leaf"
 ygg_configs_install "$PWD"
+ygg_logged build "the theme could not be made from design/" ygg_theme "$PWD"
 echo "== eslint"
 if ygg_on; then
   # The machine output goes to a file; on a failure the log gets the readable report too.

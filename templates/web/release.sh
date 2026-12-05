@@ -2,7 +2,7 @@
 # Builds this leaf's release into $OUT: OUT/dist (the bundle), OUT/serve.mjs and OUT/run.sh. The release starts
 # with Node alone: OUT/run.sh needs no npm and no node_modules. It installs the packages as the acceptance run
 # does (npm ci, exactly as package-lock.json says; this is the one step that reaches the registry), builds the
-# bundle, and writes only into $OUT and this folder's dist/ and node_modules/ (both ignored by git).
+# bundle, and writes only into $OUT and this folder's dist/, node_modules/ and src/theme.css (all ignored by git).
 set -eu
 
 if [ -z "${OUT:-}" ]; then

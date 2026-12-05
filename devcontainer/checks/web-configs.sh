@@ -25,6 +25,14 @@ ygg_configs_install() { # leaf folder
   done
 }
 
+# ygg_theme makes the leaf's src/theme.css from its design input (spec §9.4) with the generator baked here, never
+# the leaf's own theme.mjs. A rung that builds calls it first. A leaf with neither is of no theme and is left alone.
+ygg_theme() { # leaf folder
+  if [ -d "$1/design" ] || [ -f "$1/theme.mjs" ]; then
+    node "$ygg_config_src/theme.mjs" "$1"
+  fi
+}
+
 ygg_configs_remove() {
   [ ${#ygg_config_copies[@]} -eq 0 ] || rm -rf -- "${ygg_config_copies[@]}"
   ygg_config_copies=()
