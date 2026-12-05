@@ -124,7 +124,8 @@ v0-H14).
 `.github/workflows/ci.yml` has one job, `test`, the required check on `main`. It runs in the Node image (the
 template tests need `npm`) with `git`, `python3` (the e2e test's servers) and `gcc` (for `-race`) installed by
 `apt-get`, and Go from `actions/setup-go`, without `go.work`,
-and runs `gofmt`, `go vet`, `go test -race -v` as the non-root user `node`, and `govulncheck`. It sets
+and runs `gofmt`, `go vet`, `go test -race -v` as the non-root user `node`, and `govulncheck`. The tests get 25
+minutes (the job 30): the template tests scaffold and build real products, and `go test` stops at 10 by default. It sets
 `YGG_REQUIRE_TEMPLATES`, so the template tests fail instead of skipping when the npm registry cannot be
 reached. The pr-bot cannot change the workflow; the founder pushes changes to it.
 
