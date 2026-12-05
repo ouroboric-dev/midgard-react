@@ -35,8 +35,8 @@ exec '`+real+`' "$@"
 `)
 }
 
-// uiLeaf is what the checks need of a web leaf with a design input, for the tests with stand-ins for the tools.
-func uiLeaf() map[string]string {
+// fidelityLeaf is what the checks need of a web leaf with a design input, for the tests with stand-ins for the tools.
+func fidelityLeaf() map[string]string {
 	return map[string]string{"package.json": "{}", ".gitignore": "node_modules/\nsrc/theme.css\n", "theme.mjs": "", "src/.keep": "",
 		"design/tokens.css": "", "design/fonts.css": ""}
 }
@@ -64,7 +64,7 @@ func TestFidelityBuildsWithTheBakedToolsAndWritesAFailureForEachDifference(t *te
 			bin := t.TempDir()
 			webTools(t, bin, map[string]string{"vite": ""})
 			nodeStub(t, bin)
-			dir := repo(t, uiLeaf())
+			dir := repo(t, fidelityLeaf())
 			result := filepath.Join(t.TempDir(), "r.json")
 			env := append([]string{"YGG_CHECK_RESULT=" + result, "PATH=" + conv + ":" + bin + ":" + os.Getenv("PATH")}, c.env...)
 			code, out := script(t, dir, "", "web-fidelity.sh", env...)
@@ -125,7 +125,7 @@ func TestFidelityFailsClosed(t *testing.T) {
 	if code, out, got := run(t, repo(t, old)); code != 0 || !strings.Contains(out, "nothing to compare") || strings.Contains(got, "fidelity ") {
 		t.Errorf("a leaf with no theme and no design/: exit %d, calls %q\n%s", code, got, out)
 	}
-	dir := repo(t, uiLeaf())
+	dir := repo(t, fidelityLeaf())
 	work(t, dir, map[string]string{"theme.mjs": "// mine\n"})
 	if code, out, got := run(t, dir); code == 0 || !strings.Contains(out, refusal) || got != "" {
 		t.Errorf("a changed theme.mjs: exit %d, calls %q\n%s", code, got, out)
@@ -145,7 +145,7 @@ func TestFidelityRefusesAReferenceTheBuildRewrote(t *testing.T) {
 			tools["vite"] = rewrite + tools["vite"]
 			webTools(t, bin, tools)
 			files := map[string]string{}
-			for f, body := range uiLeaf() {
+			for f, body := range fidelityLeaf() {
 				files[c.prefix+f] = body
 			}
 			files[c.prefix+"design/reference/.keep"] = ""
@@ -178,15 +178,15 @@ func TestAcceptanceComparesTheStyleguideBeforeTheLeafsSpecs(t *testing.T) {
 		code, out := script(t, leaf(t, web), bin, "accept-e2e.sh", env...)
 		return code, out, calls(bin)
 	}
-	code, out, got := run(t, uiLeaf())
+	code, out, got := run(t, fidelityLeaf())
 	built, compared, specs := strings.Index(got, "vite build"), strings.Index(got, "fidelity "), strings.Index(got, "playwright ")
 	if code != 0 || built < 0 || compared < built || specs < compared {
 		t.Errorf("exit %d, want build, compare, specs: %q\n%s", code, got, out)
 	}
-	if code, out, got := run(t, uiLeaf(), "STUB_FIDELITY_EXIT=1"); code == 0 || strings.Contains(got, "playwright ") {
+	if code, out, got := run(t, fidelityLeaf(), "STUB_FIDELITY_EXIT=1"); code == 0 || strings.Contains(got, "playwright ") {
 		t.Errorf("a product that differs: exit %d, calls %q\n%s", code, got, out)
 	}
-	files := uiLeaf()
+	files := fidelityLeaf()
 	delete(files, "design/tokens.css")
 	delete(files, "design/fonts.css")
 	if code, out, got := run(t, files); code == 0 || !strings.Contains(out, "design/ is missing") || strings.Contains(got, "playwright ") {
@@ -340,8 +340,9 @@ func TestFidelityReportsEveryDrift(t *testing.T) {
 	// Only in one mode, and only at one width.
 	css.WriteString("@media (prefers-color-scheme: dark) { .ui-image[data-variant=\"borderless\"] { border-top-left-radius: 9px; } }\n")
 	css.WriteString("@media (min-width: 800px) and (max-width: 900px) { .ui-navigation[data-variant=\"left\"] { column-gap: 41px; } }\n")
-	recipes := readInput(t, dir, "src/components/ui/recipes.css")
-	if err := os.WriteFile(filepath.Join(dir, "src", "components", "ui", "recipes.css"), []byte(recipes+css.String()), 0o644); err != nil {
+	// In index.css, which a task may change (recipes.css is protected): its rules, in no layer, beat the recipes'.
+	index := readInput(t, dir, "src/index.css")
+	if err := os.WriteFile(filepath.Join(dir, "src", "index.css"), []byte(index+css.String()), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	// A state left out of the styleguide.
