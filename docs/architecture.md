@@ -72,6 +72,19 @@ change proposal `2026-10-17-realm-leaf-naming`).
   template's), never the leaf's (a leaf with no `theme.mjs`, made from an older template, is left alone). A task
   may not change the leaf's `theme.mjs`. With no `design/` the theme holds no value; a `design/` it cannot read
   fails the build.
+- The base components (`templates/web/src/components/ui/`: button, link, field, card, message, navigation, image,
+  icon): their recipes are one stylesheet, `recipes.css`, in Tailwind's components layer, written with the theme's
+  properties and the recipes' own numbers, as the design input's `reference/components.css` builds them (where the
+  token contract's text and the reference differ, the reference is followed, since the product is compared with it).
+  The one recipe shadow, the framed image's, is `--frame-shadow`, which `theme.mjs` writes. `src/lib/design.ts` reads
+  the company's variants (`design/tokens.json`, its `components` key only, so nothing else of the file is bundled)
+  and the logo (`design/logo/logo.svg`, `logo-dark.svg`) with Vite's globs, which match nothing while there is no
+  `design/`: the template then builds with each component's first variant and the product's name for a logo. A
+  variant the contract does not have fails the leaf's tests and the page. `/styleguide`
+  (`src/routes/styleguide.tsx`) renders every component, variant and state, follows the reader's mode and can force
+  light or dark; no page links to it. Each specimen carries `data-component`, `data-variant`, `data-state` (and
+  `data-tone` on a message); inner parts carry `data-part`. A `data-state` of `hover`, `active` or `focus` draws as
+  the pseudo-class does.
 - `templates/web/`: the leaf a new web app starts from: Vite, React, TypeScript, Tailwind, TanStack Router
   and Query, a typed client for the contract, a tested component and a Playwright spec. It also holds the
   leaf run contract's `run.sh` (change proposal `2026-10-21-leaf-run-contract`): with `PORT` set it builds the
@@ -100,9 +113,10 @@ copy current, or the gate escalates. The pack sets no `routing` block.
 `go test ./...` checks the pack against Gungnir's schemas and the implementer prompt; runs the scripts on
 small leaves with stand-ins for the image's tools (and python3 for the servers); and builds the template,
 which needs the npm registry the first time (set `YGG_REQUIRE_TEMPLATES` to fail instead of skipping when
-it cannot be reached). The theme's tests give a scaffolded copy a fixture design input; one of them reads the
-built product in the template's Playwright Chromium and skips when there is none, as in this repo's CI (set
-`YGG_REQUIRE_BROWSER` to fail instead). The image and the tools in it are checked on a real engine (Phase 5b,
+it cannot be reached). The theme's and the components' tests give a scaffolded copy a fixture design input; two of them read the
+built product in the template's Playwright Chromium (the components' one compares each specimen of `/styleguide`
+with the fixture's reference page) and skip when there is none, as in this repo's CI (set `YGG_REQUIRE_BROWSER` to
+fail instead). The image and the tools in it are checked on a real engine (Phase 5b,
 v0-H14).
 
 ## CI

@@ -1,0 +1,287 @@
+/* The component recipes of the token contract, as the design input's reference/components.css builds them. Every
+   value comes from the theme; the numbers here are the recipes' own. data-variant chooses the variant, and a
+   data-state attribute draws a state as its pseudo-class does (/styleguide shows each state with it). These are in
+   the components layer, so a utility class on a component wins over its recipe. */
+
+/* Buttons. */
+.ui-button {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  min-height: var(--target);
+  padding: 0 var(--space-4);
+  border: 1.5px solid var(--color-accent);
+  border-radius: var(--radius-button);
+  font-family: var(--font-ui);
+  font-size: var(--text-small);
+  font-weight: var(--weight-ui-strong);
+  line-height: 1;
+  cursor: pointer;
+  text-decoration: none;
+  transition:
+    filter var(--motion-duration) var(--motion-easing),
+    transform var(--motion-duration) var(--motion-easing);
+}
+.ui-button[data-variant="filled"] {
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+}
+.ui-button[data-variant="outlined"] {
+  background: transparent;
+  color: var(--color-accent-text);
+}
+.ui-button[data-variant="soft"] {
+  background: color-mix(in srgb, var(--color-accent) 16%, var(--color-bg));
+  border-color: color-mix(in srgb, var(--color-accent) 16%, var(--color-bg));
+  color: var(--color-accent-text);
+}
+.ui-button:is(:hover, [data-state="hover"]) {
+  filter: brightness(0.93);
+}
+.ui-button:is(:active, [data-state="active"]) {
+  transform: scale(0.97);
+}
+.ui-button:is(:disabled, [aria-disabled="true"]) {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* Links. */
+.ui-link {
+  color: var(--color-accent-text);
+}
+.ui-link[data-variant="underlined"] {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.ui-link[data-variant="colour"] {
+  text-decoration: none;
+}
+.ui-link[data-variant="colour"]:is(:hover, [data-state="hover"]) {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.ui-link[aria-disabled="true"] {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* Fields: a label above, a control, an error beneath. */
+.ui-field {
+  display: grid;
+  /* A field beside a taller one keeps its control's height. */
+  align-content: start;
+  gap: var(--space-1);
+  font-family: var(--font-ui);
+  font-size: var(--text-small);
+  font-weight: var(--weight-ui);
+  color: var(--color-text);
+  /* As a label has it: the reference's field is one. */
+  cursor: default;
+}
+.ui-field [data-part="control"] {
+  box-sizing: border-box;
+  min-height: var(--target);
+  padding: 0 var(--space-3);
+  background: var(--color-surface);
+  color: var(--color-text);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  font-family: var(--font-body);
+  font-size: var(--text-body);
+  /* As the browser draws a control: the reference sets neither. */
+  font-weight: normal;
+  line-height: normal;
+}
+.ui-field [data-part="control"]::placeholder {
+  color: var(--color-muted);
+}
+.ui-field [data-part="control"][aria-invalid="true"] {
+  border-color: var(--color-crit);
+}
+.ui-field [data-part="error"] {
+  color: var(--color-crit);
+  font-weight: var(--weight-ui);
+}
+.ui-field [data-part="control"]:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* Cards. */
+.ui-card {
+  box-sizing: border-box;
+  display: grid;
+  gap: var(--space-1);
+  align-content: start;
+  padding: var(--space-3);
+  border-radius: var(--radius-lg);
+  color: var(--color-text);
+}
+.ui-card [data-part="title"] {
+  margin: 0;
+  font-family: var(--font-heading);
+  font-size: var(--text-h3);
+  font-weight: var(--weight-heading-strong);
+  line-height: var(--leading-heading);
+}
+.ui-card p {
+  margin: 0;
+  font-family: var(--font-body);
+}
+.ui-card[data-variant="bordered"] {
+  background: var(--color-bg);
+  border: 1px solid var(--color-border);
+}
+.ui-card[data-variant="surface"] {
+  background: var(--color-surface);
+}
+.ui-card[data-variant="raised"] {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  box-shadow: var(--shadow-card);
+}
+
+/* Messages. The tone sets --tone: the success, attention or error colour. */
+.ui-message {
+  box-sizing: border-box;
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  font-family: var(--font-body);
+  font-size: var(--text-small);
+}
+.ui-message[data-tone="ok"] {
+  --tone: var(--color-ok);
+}
+.ui-message[data-tone="warn"] {
+  --tone: var(--color-warn);
+}
+.ui-message[data-tone="crit"] {
+  --tone: var(--color-crit);
+}
+.ui-message[data-variant="tint"] {
+  background: color-mix(in srgb, var(--tone) 10%, var(--color-bg));
+  color: var(--tone);
+}
+.ui-message[data-variant="bar"] {
+  background: var(--color-surface);
+  color: var(--tone);
+  border-left: 3px solid var(--tone);
+  border-radius: 0 var(--radius-md) var(--radius-md) 0;
+}
+
+/* Navigation: the logo at the start, or centred with the links beneath. */
+.ui-navigation {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  background: var(--color-bg);
+  border-bottom: 1px solid var(--color-border);
+  font-family: var(--font-ui);
+  font-size: var(--text-small);
+  font-weight: var(--weight-ui);
+  color: var(--color-text);
+}
+.ui-navigation[data-variant="centre"] {
+  flex-direction: column;
+  justify-content: center;
+}
+.ui-navigation a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--target);
+  color: var(--color-text);
+  text-decoration: none;
+}
+.ui-navigation a[aria-current="page"] {
+  color: var(--color-accent-text);
+}
+.ui-navigation [data-part="links"] {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  align-items: center;
+}
+.ui-logo {
+  display: block;
+  height: var(--target);
+  width: auto;
+}
+.ui-wordmark {
+  font-family: var(--font-wordmark);
+  font-size: var(--text-h2);
+  font-weight: var(--weight-wordmark);
+}
+
+/* A stand-in for a picture on /styleguide, as the reference page draws one. */
+.ui-sample {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  background: color-mix(in srgb, var(--color-accent) 35%, var(--color-surface));
+}
+
+/* Images. */
+.ui-image {
+  display: block;
+  max-width: 100%;
+}
+.ui-image[data-variant="rounded"] {
+  border-radius: var(--radius-md);
+}
+.ui-image[data-variant="framed"] {
+  border: var(--space-1) solid var(--color-bg);
+  /* Set by theme.mjs: the product's source holds no shadow of its own. */
+  box-shadow: var(--frame-shadow);
+}
+
+/* Icons. */
+.ui-icon {
+  display: inline-block;
+  width: 22px;
+  height: 22px;
+  color: var(--color-accent-text);
+}
+.ui-icon[data-variant="outline"] * {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linejoin: round;
+}
+.ui-icon[data-variant="filled"] * {
+  fill: currentColor;
+  stroke: none;
+}
+.ui-icon-alone {
+  display: inline-grid;
+  place-items: center;
+  min-width: var(--target);
+  min-height: var(--target);
+}
+
+/* The focus ring of every pressable part. */
+.ui-button:is(:focus-visible, [data-state="focus"]),
+.ui-link:is(:focus-visible, [data-state="focus"]),
+.ui-navigation a:is(:focus-visible, [data-state="focus"]),
+.ui-field [data-part="control"]:focus-visible,
+.ui-field[data-state="focus"] [data-part="control"] {
+  outline: var(--focus-width) solid var(--focus-color);
+  outline-offset: var(--focus-offset);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ui-button {
+    transition: none;
+  }
+  .ui-button:is(:active, [data-state="active"]) {
+    transform: none;
+  }
+}

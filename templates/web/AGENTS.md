@@ -48,7 +48,12 @@ This file only adds rules for this leaf. Read `docs/` for the design; this file 
 ## Layout
 
 - `src/main.tsx`, `src/router.tsx`: the app and its routes. A page is a component in `src/routes`.
-- `src/components`: shared components; `src/components/ui` are the base ones (shadcn/ui style).
+- `src/components`: shared components; `src/components/ui` are the base ones (shadcn/ui style): `Button`, `Link`,
+  `Field`, `Card`, `Message`, `Navigation`, `Image`, `Icon`. Their looks are the recipes of the design system
+  (`recipes.css`), in the variant the design input names (`src/lib/design.ts`, which also gives the logo). Use them
+  and pass no `variant` unless the screen needs another one; a secondary button is `outlined`.
+- `src/routes/styleguide.tsx` (`/styleguide`): every component in every variant and state. Add each component of the
+  product's own there. No page of the product links to it.
 - `src/lib`: `api.ts` (the typed client) and helpers.
 - `design/`: the company's design input (tokens, fonts, logo, reference), written by the factory. Read it; never
   change it. `theme.mjs` makes `src/theme.css` from it (`npm run dev` and `build` run it; the file is not
