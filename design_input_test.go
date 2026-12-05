@@ -162,3 +162,10 @@ func TestSecondDesignInputDiffers(t *testing.T) {
 		}
 	}
 }
+
+// A leaf of this realm has a user interface, so Odin copies the run's design input into it (v0 spec §4.1, §9.4).
+func TestThePackSaysItsLeafHasAUserInterface(t *testing.T) {
+	if p := loadPack(t); p.Leaf == nil || !p.Leaf.UI {
+		t.Errorf("pack.yaml does not set leaf.ui, so no leaf of this realm gets the design input")
+	}
+}

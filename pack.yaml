@@ -22,6 +22,7 @@ checks:
   a11y: [/opt/ygg/checks/web-a11y.sh]
   accept: [/opt/ygg/checks/accept-e2e.sh]
 leaf:
+  ui: true
   description: A React web app that talks to its API through a typed contract
   template: templates/web
   first_commit: [LICENSE]
