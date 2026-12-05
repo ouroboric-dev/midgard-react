@@ -38,7 +38,8 @@ change proposal `2026-10-17-realm-leaf-naming`).
 - `devcontainer/Containerfile` and `devcontainer/checks/`: the stack and the ladder's scripts. `web-static`,
   `web-unit`, `web-tdd` (new tests fail on the commit the task started from), `web-contract`, `web-deps` (the
   dependency policy of `config/deps-policy.json`: pinned minor lines, minimum patched versions, then the
-  audits the policy names), `web-security` and `web-e2e` (Playwright against the built app and a Prism mock of the contract) make the leaf's ladder.
+  audits the policy names), `web-security`, `web-e2e` (Playwright against the built app and a Prism mock of the
+  contract) and `web-a11y` (below) make the leaf's ladder.
   `accept-e2e` is the acceptance run: on a snapshot of the project it checks the API still keeps what the
   web app's copy of the contract promises (the copy may lag; the API may not break it), builds and starts
   the API against Postgres and the sandbox's SeaweedFS (the service `s3`; `YGG_S3_ENDPOINT` moves it) with the
@@ -62,6 +63,19 @@ change proposal `2026-10-17-realm-leaf-naming`).
   byte-for-byte copy, and `check-repos.sh --check shared` fails when they differ. The Containerfile bakes it
   with the folder into `/opt/ygg/checks`. The rungs still run the tool configs baked beside the scripts, not
   the leaf's.
+- Accessibility (`web-a11y`, per task, after `web-e2e`; spec §9.5, UI checks): it builds the app with the baked
+  configs, serves it with the baked `serve.mjs` in front of the Prism mock, and runs axe-core on every page in light
+  and in dark (the browser's setting and `data-theme` both), at 1280 pixels wide; a violation of any default rule is a
+  finding with the page, the mode, the rule and the element, and what axe cannot decide goes to the log only. The
+  pages are the routes of the app's router, read in the browser (TanStack Router's `window.__TSR_ROUTER__`, taken
+  before the page's scripts run), and every other `.html` file of the build; a route with a parameter is opened at
+  the first link a page has to it, or else with `1`. An app that makes no such router fails. axe-core and the
+  Playwright library come from `devcontainer/a11y/` (a lock file of its own, installed into the image at
+  `/opt/ygg/a11y`), never from the leaf; the check reads no setting of the leaf, and axe runs in an isolated world
+  the page's scripts cannot reach. axe-core is MPL-2.0: it is installed unchanged in the factory's image and copied
+  into no product. Not covered: a screen that only a state reaches (not a route of its own), a narrow screen's
+  layout, the inside of a frame, a hover or pressed look drawn with `filter`, and an app that behaves otherwise
+  under an automated browser.
 - The theme (spec §9.4, UI realms): a run puts the design input at the leaf's `design/`, in a commit on top of
   the template. `templates/web/theme.mjs` (Node's standard library) writes `src/theme.css` from it: the input's
   `@font-face` rules (the build serves the font files as the product's own), its `tokens.css`, the shadcn/ui
@@ -69,7 +83,7 @@ change proposal `2026-10-17-realm-leaf-naming`).
   sizes, line heights, corners, depths, easings and breakpoints taken out and the design's put in (spacing steps
   are `s1`, `s2`, … beside Tailwind's multiples). The file is not committed: `npm run dev`, `npm run build` (so
   `run.sh` and `release.sh`) and `init.sh` make it, and the rungs that build (`web-static`, `web-e2e`,
-  `accept-e2e`) make it with the copy baked in `devcontainer/checks/config/theme.mjs` (byte for byte the
+  `web-a11y`, `accept-e2e`) make it with the copy baked in `devcontainer/checks/config/theme.mjs` (byte for byte the
   template's), never the leaf's (a leaf with no `theme.mjs`, made from an older template, is left alone). A task
   may not change the leaf's `theme.mjs`. With no `design/` the theme holds no value; a `design/` it cannot read
   fails the build.
@@ -147,7 +161,8 @@ built product in the template's Playwright Chromium (the components' one compare
 with the fixture's reference page) and skip when there is none, as in this repo's CI (set `YGG_REQUIRE_BROWSER` to
 fail instead). So do the fidelity check's tests that draw a page: they run `web-fidelity.sh` on a scaffolded leaf,
 as it is for each fixture and with a deliberate drift for each family of properties, with the leaf's Playwright in
-place of the stack's (`YGG_PLAYWRIGHT`). The image and the tools in it are checked on a real engine (Phase 5b,
+place of the stack's (`YGG_PLAYWRIGHT`). The accessibility check's tests do the same, with its own packages
+installed in a temporary copy of the image's layout. The image and the tools in it are checked on a real engine (Phase 5b,
 v0-H14).
 
 ## CI
