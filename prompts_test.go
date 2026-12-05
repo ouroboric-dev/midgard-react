@@ -80,3 +80,35 @@ func TestPromptAsksForTheTypedAnswer(t *testing.T) {
 		}
 	}
 }
+
+// The UI design (UI-T08, spec §9.4): the implementer reads ui.md, the screen's prototype, the reference's screenshots
+// and components.css, and builds only from theme tokens and base components. A component of the product's own is
+// built from its recipe in ui.md; the design is the owner's, so a missing recipe or screen goes back to a person and
+// is never made up or written into the design by the implementer (spec §7.1).
+func TestPromptNamesTheUIDesign(t *testing.T) {
+	flat := strings.Join(strings.Fields(prompt(t, "implementer.md")), " ")
+	for _, want := range []string{
+		"input `ui-design`",
+		".ygg-inputs/ui-design/ui.md",
+		"the prototype of each screen your task names",
+		"design/reference/screenshots/",
+		"design/reference/components.css",
+		"only from theme tokens and the base components",
+		"no colour, font family, font size, radius, shadow or duration of your own",
+		"light and dark",
+		"from its recipe in ui.md",
+		"`data-component`", "`data-part`",
+		"src/routes/styleguide.tsx", "src/routes/styleguide.test.tsx",
+		"has no recipe for", "answer `blocked`", "the UI gate",
+		"Never change the UI design",
+	} {
+		if !strings.Contains(flat, want) {
+			t.Errorf("prompts/implementer.md does not say %q", want)
+		}
+	}
+	for _, file := range []string{"styleguide.tsx", "styleguide.test.tsx"} {
+		if _, err := os.Stat(filepath.Join("templates", "web", "src", "routes", file)); err != nil {
+			t.Errorf("the prompt names a file the template lacks: %v", err)
+		}
+	}
+}
