@@ -1,31 +1,39 @@
 import { Slot } from "@radix-ui/react-slot";
-import { cva, type VariantProps } from "class-variance-authority";
 import * as React from "react";
+import { design, type Variant } from "@/lib/design";
 import { cn } from "@/lib/utils";
 
-const buttonVariants = cva(
-  "inline-flex min-h-target items-center justify-center gap-2 whitespace-nowrap rounded-button font-ui text-small font-ui-strong transition-colors disabled:pointer-events-none disabled:opacity-50",
-  {
-    variants: {
-      variant: {
-        default: "border border-primary bg-primary text-primary-foreground",
-        outline: "border border-primary text-accent-text hover:bg-accent",
-        ghost: "hover:bg-accent",
-      },
-      size: { default: "px-s4", sm: "px-s3", lg: "px-s5" },
-    },
-    defaultVariants: { variant: "default", size: "default" },
-  },
-);
-
-export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement>, VariantProps<typeof buttonVariants> {
+export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
+  /** The company's primary variant unless named. A secondary action is "outlined". */
+  variant?: Variant<"button">;
+  /** Draws the child (a link, say) as the button. */
   asChild?: boolean;
 }
 
-const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(({ className, variant, size, asChild = false, ...props }, ref) => {
+const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(({ className, variant = design.button, asChild = false, disabled, onClickCapture, ...props }, ref) => {
   const Comp = asChild ? Slot : "button";
-  return <Comp className={cn(buttonVariants({ variant, size, className }))} ref={ref} {...props} />;
+  // A child that is not a button has no "disabled": it says so, and a press does nothing.
+  const inert = asChild && disabled;
+  return (
+    <Comp
+      ref={ref}
+      data-component="button"
+      data-variant={variant}
+      className={cn("ui-button", className)}
+      disabled={asChild ? undefined : disabled}
+      aria-disabled={inert || undefined}
+      onClickCapture={
+        inert
+          ? (e: React.MouseEvent) => {
+              e.preventDefault();
+              e.stopPropagation();
+            }
+          : onClickCapture
+      }
+      {...props}
+    />
+  );
 });
 Button.displayName = "Button";
 
-export { Button, buttonVariants };
+export { Button };

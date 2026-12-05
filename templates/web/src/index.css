@@ -2,6 +2,8 @@
 /* The theme, made from the design input by theme.mjs: every colour, font, size, corner, depth and duration below is
    a name it defines. */
 @import "./theme.css";
+/* The base components' recipes. */
+@import "./components/ui/recipes.css" layer(components);
 /* The design input is read-only material, its reference pages included: no class is looked for in it. */
 @source not "../design";
 

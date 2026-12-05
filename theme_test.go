@@ -94,7 +94,7 @@ func TestAScaffoldedProductTakesItsThemeFromTheDesignInput(t *testing.T) {
 				"--ring:var(--focus-color)", "--radius:var(--radius-md)", "--muted-foreground:var(--color-muted)",
 				"background-color:var(--background)", "font-family:var(--font-body)", "font-family:var(--font-heading)",
 				// The utilities the template's own components use resolve to the design's properties.
-				"border-color:var(--primary)", "color:var(--color-accent-text)", "border-radius:var(--radius-button)",
+				"border:1.5pxsolidvar(--color-accent)", "color:var(--color-accent-text)", "border-radius:var(--radius-button)",
 				"font-size:var(--text-small)", "min-height:var(--target)",
 			} {
 				if !strings.Contains(s, want) {
