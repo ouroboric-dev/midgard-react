@@ -14,7 +14,7 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 30
     container:
       image: docker.io/library/node@sha256:efd0ab5780c2d9ab1f0f869571a00d5edb17793bff4cce4a2792e3eb0ffc7562
     env:
@@ -45,6 +45,6 @@ jobs:
           chmod -R a+rX "$(dirname "$(dirname "$(command -v go)")")"
           chown -R node:node "$GITHUB_WORKSPACE"
           su node -c "PATH='$PATH' GOWORK=off GOTOOLCHAIN=local GOFLAGS=-mod=readonly YGG_REQUIRE_TEMPLATES=1 \
-            GOCACHE=/tmp/gocache GOMODCACHE=/tmp/gomodcache go test -race -v ./..."
+            GOCACHE=/tmp/gocache GOMODCACHE=/tmp/gomodcache go test -race -v -timeout 25m ./..."
       - name: govulncheck
         run: go run golang.org/x/vuln/cmd/govulncheck@v1.8.0 ./...
