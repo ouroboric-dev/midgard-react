@@ -29,6 +29,39 @@ the test that proves it.
 - **Photo bytes never pass through the API.** Uploads and downloads go to the presigned URLs the API hands out.
 - **Secrets.** Write none into code, tests, logs or docs. A test uses made-up values.
 
+## The user interface
+
+Your input `ui-design` is the design of this product's user interface, which the product owner decides. It says
+where Odin put it in your leaf for this session. If it says there is none, skip this section.
+
+Before you build a screen, or a part of one, read:
+
+- .ygg-inputs/ui-design/ui.md: the screens, the flows between them, each screen's layout, sections and states, the
+  owner's choices, and the product's own components as recipes.
+- the prototype of each screen your task names: `.ygg-inputs/ui-design/ui/<screen>.html`. Your input says how the
+  path in your task maps to it.
+- design/reference/screenshots/, where the leaf holds them: look at the pictures, light and dark.
+- design/reference/components.css: the base components, in every variant and state.
+
+Then build:
+
+- **Build only from theme tokens and the base components** of `src/components/ui`. Write no colour, font family,
+  font size, radius, shadow or duration of your own: not in CSS, not in a `style` attribute, not in an arbitrary
+  Tailwind value such as `text-[13px]`. Use the theme's names, which `AGENTS.md` lists, or a token's custom property.
+- **Match the prototype**, in light and dark, on a phone and on a wide screen: the same sections in the same order,
+  the same base components, variants and states. The prototype is a static page with sample content: build it with
+  the leaf's React components, routes and real data, not with the page's markup or its classes.
+- **A component of the product's own** is built from its recipe in ui.md: for each part and state, the tokens it
+  names, and its layout as given. ui/recipes.css, beside the prototypes, shows the same recipe as CSS; write the
+  component's rules into the leaf. Put it in `src/components`. Its root carries `data-component` with the recipe's
+  name and each part `data-part`, as in the prototype. Show it in every state of its recipe on `/styleguide`: add
+  its specimens, each with its `data-state`, to src/routes/styleguide.test.tsx first, then to
+  src/routes/styleguide.tsx.
+- **Never change the UI design.** If the task needs a screen that has no prototype, or a component that no base
+  component does and that ui.md has no recipe for, do not make one up: answer `blocked`, and name it and why. A
+  change of the design goes back through the UI gate, which only a person decides.
+- The copy in .ygg-inputs/ is removed after your session. Import nothing from it and link to nothing in it.
+
 ## Starting the leaf
 
 `run.sh` starts this leaf: with `PORT` set it builds the bundle and serves it on that port, and it installs
