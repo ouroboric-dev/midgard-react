@@ -69,8 +69,9 @@ change proposal `2026-10-17-realm-leaf-naming`).
   are `s1`, `s2`, … beside Tailwind's multiples). The file is not committed: `npm run dev`, `npm run build` (so
   `run.sh` and `release.sh`) and `init.sh` make it, and the rungs that build (`web-static`, `web-e2e`,
   `accept-e2e`) make it with the copy baked in `devcontainer/checks/config/theme.mjs` (byte for byte the
-  template's), never the leaf's. A task may not change the leaf's `theme.mjs`. With no `design/` the theme holds
-  no value; a `design/` it cannot read fails the build.
+  template's), never the leaf's (a leaf with no `theme.mjs`, made from an older template, is left alone). A task
+  may not change the leaf's `theme.mjs`. With no `design/` the theme holds no value; a `design/` it cannot read
+  fails the build.
 - `templates/web/`: the leaf a new web app starts from: Vite, React, TypeScript, Tailwind, TanStack Router
   and Query, a typed client for the contract, a tested component and a Playwright spec. It also holds the
   leaf run contract's `run.sh` (change proposal `2026-10-21-leaf-run-contract`): with `PORT` set it builds the

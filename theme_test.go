@@ -431,8 +431,16 @@ func TestTheRungsThatBuildGenerateTheThemeWithTheBakedGenerator(t *testing.T) {
 	if got := calls(bin); code != 0 || !strings.Contains(got, "--color-bg: #ABCDEF;") || strings.Contains(got, "THE LEAF OWN") {
 		t.Errorf("accept-e2e.sh: exit %d, calls %q\n%s", code, got, out)
 	}
+	// A leaf made from an older template, which has no theme.mjs, gets no theme file it does not ignore, even with
+	// the design input the factory gives every UI leaf: a checkpoint would commit it.
+	old := repo(t, map[string]string{"package.json": "{}", ".gitignore": "node_modules/\n", "design/tokens.css": "", "design/fonts.css": ""})
+	bin = t.TempDir()
+	webTools(t, bin, map[string]string{"eslint": "", "tsc": "", "vite": ""})
+	if code, out := script(t, old, bin, "web-static.sh"); code != 0 || git(t, old, "status", "--porcelain") != "" {
+		t.Errorf("a leaf with no theme.mjs: exit %d, left %q\n%s", code, git(t, old, "status", "--porcelain"), out)
+	}
 	// A design input the theme cannot be made from fails the rung before anything is built.
-	broken := map[string]string{"package.json": "{}", ".gitignore": "node_modules/\n", "design/fonts.css": ""}
+	broken := map[string]string{"package.json": "{}", ".gitignore": "node_modules/\n", "theme.mjs": "", "design/fonts.css": ""}
 	bin = t.TempDir()
 	webTools(t, bin, seeTheme(bin))
 	if code, out := script(t, repo(t, broken), bin, "web-static.sh"); code == 0 || !strings.Contains(out, "design/tokens.css") || strings.Contains(calls(bin), "vite build") {
