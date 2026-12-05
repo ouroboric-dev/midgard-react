@@ -3,6 +3,10 @@
    data-state attribute draws a state as its pseudo-class does (/styleguide shows each state with it). These are in
    the components layer, so a utility class on a component wins over its recipe. */
 
+/* The pressable parts are a button, a link and a navigation link: hover lowers each one's brightness by 7%, active
+   scales it to 0.97, both over the motion tokens, and a device that asks for reduced motion gets no animation and no
+   scale. */
+
 /* Buttons. */
 .ui-button {
   box-sizing: border-box;
@@ -48,9 +52,13 @@
   cursor: not-allowed;
 }
 
-/* Links. */
+/* Links. A link stays a run of text, so that it wraps with its sentence: CSS scales it only where it is a box of its
+   own, as an item of a flex or grid row is. */
 .ui-link {
   color: var(--color-accent-text);
+  transition:
+    filter var(--motion-duration) var(--motion-easing),
+    transform var(--motion-duration) var(--motion-easing);
 }
 .ui-link[data-variant="underlined"] {
   text-decoration: underline;
@@ -62,6 +70,12 @@
 .ui-link[data-variant="colour"]:is(:hover, [data-state="hover"]) {
   text-decoration: underline;
   text-underline-offset: 3px;
+}
+.ui-link:is(:hover, [data-state="hover"]) {
+  filter: brightness(0.93);
+}
+.ui-link:is(:active, [data-state="active"]) {
+  transform: scale(0.97);
 }
 .ui-link[aria-disabled="true"] {
   opacity: 0.45;
@@ -201,9 +215,18 @@
   min-height: var(--target);
   color: var(--color-text);
   text-decoration: none;
+  transition:
+    filter var(--motion-duration) var(--motion-easing),
+    transform var(--motion-duration) var(--motion-easing);
 }
 .ui-navigation a[aria-current="page"] {
   color: var(--color-accent-text);
+}
+.ui-navigation a:is(:hover, [data-state="hover"]) {
+  filter: brightness(0.93);
+}
+.ui-navigation a:is(:active, [data-state="active"]) {
+  transform: scale(0.97);
 }
 .ui-navigation [data-part="links"] {
   display: flex;
@@ -278,10 +301,14 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .ui-button {
+  .ui-button,
+  .ui-link,
+  .ui-navigation a {
     transition: none;
   }
-  .ui-button:is(:active, [data-state="active"]) {
+  .ui-button:is(:active, [data-state="active"]),
+  .ui-link:is(:active, [data-state="active"]),
+  .ui-navigation a:is(:active, [data-state="active"]) {
     transform: none;
   }
 }

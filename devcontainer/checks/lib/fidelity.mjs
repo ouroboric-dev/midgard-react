@@ -115,10 +115,12 @@ for (const v of ["left", "centre"]) {
   drawn(name, "default", { root }, reference);
   drawn(`${name} current link`, "default", link("current"), { ...reference, part: 'a[aria-current="page"]' });
   drawn(`${name} link`, "default", link("default"), other);
-  drawn(`${name} link`, "focus", link("focus"), { ...other, how: pseudo("focus-visible") });
-  // The reference draws no hover or press on a link of the navigation, so neither does the product.
-  drawn(`${name} link`, "hover", link("hover"), { ...other, how: pseudo("hover") });
-  for (const [state, p] of pressed) real(`${name} link`, state, "pseudo-class", link("default"), pseudo(p), { ...other, how: pseudo(p) });
+  const current = { ...reference, part: 'a[aria-current="page"]' };
+  for (const [state, p] of pressed) {
+    drawn(`${name} link`, state, link(state), { ...other, how: pseudo(p) });
+    real(`${name} link`, state, "pseudo-class", link("default"), pseudo(p), { ...other, how: pseudo(p) });
+    real(`${name} current link`, state, "pseudo-class", link("current"), pseudo(p), { ...current, how: pseudo(p) });
+  }
   // The logo is the company's own picture: only its size is the recipe's. The one shown in the mode is compared.
   drawn(`${name} logo`, "default", { root, part: "img", shown: true }, { ...reference, part: ".logo svg", shown: true }, { names: size });
 }

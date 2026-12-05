@@ -319,6 +319,8 @@ var drifts = []struct {
 	{"animation", "@keyframes ygg-drift { to { margin: 0; } } .ui-image[data-variant=\"rounded\"] { animation: ygg-drift 3s infinite; }", "image rounded", "default", "animation-duration"},
 	{"state drawn", `.ui-button[data-variant="filled"][data-state="hover"] { filter: brightness(0.5); }`, "button filled", "hover", "filter"},
 	{"real hover", `.ui-link[data-variant="colour"]:hover { color: rgb(10, 11, 12); }`, "link colour", "hover (real pseudo-class)", "color"},
+	{"navigation press", `.ui-navigation[data-variant="centre"] [data-part="link"][data-state="active"] { transform: none; }`, "navigation centre link", "active", "transform"},
+	{"current link hover", `.ui-navigation[data-variant="centre"] a[aria-current="page"]:hover { filter: none; }`, "navigation centre current link", "hover (real pseudo-class)", "filter"},
 	{"real disabled", `.ui-link[data-variant="underlined"][data-state="default"][aria-disabled="true"] { opacity: 0.9; }`, "link underlined", "disabled (real attribute)", "opacity"},
 	{"real error", `.ui-field [data-part="control"][aria-invalid="true"]:not(.ui-field[data-state="error"] *) { border-top-color: rgb(13, 14, 15); }`, "field control", "error (real attribute)", "border-top-color"},
 	{"placeholder", `.ui-field [data-part="control"]::placeholder { color: rgb(16, 17, 18); }`, "field placeholder", "default", "color"},
