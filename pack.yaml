@@ -18,13 +18,15 @@ checks:
   e2e: [/opt/ygg/checks/web-e2e.sh]
   # The merge gate's: the acceptance run of a pointer move compares too, so it is no rung of leaf.checks.
   fidelity: [/opt/ygg/checks/web-fidelity.sh]
+  # axe-core on every route, light and dark (spec §9.5, UI checks).
+  a11y: [/opt/ygg/checks/web-a11y.sh]
   accept: [/opt/ygg/checks/accept-e2e.sh]
 leaf:
   description: A React web app that talks to its API through a typed contract
   template: templates/web
   first_commit: [LICENSE]
   implementer: prompts/implementer.md
-  checks: [tokens, static, unit, tdd, contract, deps, security, e2e]
+  checks: [tokens, static, unit, tdd, contract, deps, security, e2e, a11y]
 sandbox:
   build: devcontainer
   target: web

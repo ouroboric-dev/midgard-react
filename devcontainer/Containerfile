@@ -35,6 +35,13 @@ RUN npm install -g --no-audit --no-fund @stoplight/prism-cli@5.16.0 playwright@1
  && chmod -R a+rX /opt/ms-playwright \
  && npm cache clean --force
 
+# The accessibility check's own packages, axe-core and the Playwright library of the browser above, exactly as
+# their lock file says, apart from any leaf: web-a11y.sh reads them from here.
+COPY a11y/package.json a11y/package-lock.json /opt/ygg/a11y/
+RUN npm ci --prefix /opt/ygg/a11y --ignore-scripts --no-audit --no-fund \
+ && npm cache clean --force \
+ && chmod -R a+rX,go-w /opt/ygg/a11y
+
 # The ladder's scripts. Root owns them and nobody else may write: the agent runs as the operator's own
 # user, so it can run a check and cannot weaken it.
 COPY checks/ /opt/ygg/checks/
