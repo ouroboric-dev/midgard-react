@@ -258,19 +258,6 @@ func TestA11yPassesTheUnchangedTemplate(t *testing.T) {
 	}
 }
 
-// edit replaces old, which must be there, in a file of the leaf.
-func edit(t *testing.T, dir, name, old, replacement string) {
-	t.Helper()
-	b, err := os.ReadFile(filepath.Join(dir, name))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !strings.Contains(string(b), old) {
-		t.Fatalf("%s lacks %q", name, old)
-	}
-	put(t, dir, map[string]string{name: strings.Replace(string(b), old, replacement, 1)})
-}
-
 const faultyPages = `export function Bad() {
   return (
     <main>
