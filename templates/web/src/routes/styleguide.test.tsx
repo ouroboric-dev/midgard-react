@@ -32,7 +32,7 @@ describe("the styleguide", () => {
     }
     expect(document.querySelectorAll("[data-component][data-state]")).toHaveLength(specimens.length);
     for (const nav of variants.nav) {
-      for (const state of ["current", "default", "hover", "focus"]) {
+      for (const state of ["current", "default", "hover", "active", "focus"]) {
         const selector = `[data-component="navigation"][data-variant="${nav}"] [data-part="link"][data-state="${state}"]`;
         expect(document.querySelectorAll(selector), selector).toHaveLength(1);
       }

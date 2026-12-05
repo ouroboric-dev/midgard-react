@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strconv"
 	"strings"
@@ -154,7 +155,9 @@ for (const v of ["left", "centre"]) {
   at("navigation/" + v, root, nav);
   at("navigation/" + v + "/current", link("current"), { ...nav, inner: 'a[aria-current="page"]' });
   at("navigation/" + v + "/link", link("default"), { ...nav, inner: "a:not([aria-current])" });
-  at("navigation/" + v + "/focus", link("focus"), { ...nav, inner: "a:not([aria-current])" }, { pseudo: "focus-visible", real: link("default") });
+  for (const [state, pseudo] of [["hover", "hover"], ["active", "active"], ["focus", "focus-visible"]]) {
+    at("navigation/" + v + "/" + state, link(state), { ...nav, inner: "a:not([aria-current])" }, { pseudo, real: link("default") });
+  }
   at("navigation/" + v + "/logo", root + " img >> visible=true", { ...nav, inner: ".logo svg >> visible=true" }, { only: ["height", "width"] });
 }
 for (const v of ["borderless", "rounded", "framed"]) {
@@ -281,6 +284,29 @@ func served(t *testing.T, dir string) string {
 	return "http://127.0.0.1:" + strconv.Itoa(port) + "/"
 }
 
+// probePage runs a probe in the leaf's Playwright against the built product at app and decodes what it prints into
+// got. Without a browser the test skips, unless YGG_REQUIRE_BROWSER is set.
+func probePage(t *testing.T, dir, app, source string, env []string, got any) {
+	t.Helper()
+	if err := os.WriteFile(filepath.Join(dir, "probe.mjs"), []byte(source), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	probe := exec.Command("node", "probe.mjs")
+	probe.Dir = dir
+	probe.Env = append(append(os.Environ(), "APP="+app), env...)
+	var stdout, stderr bytes.Buffer
+	probe.Stdout, probe.Stderr = &stdout, &stderr
+	if err := probe.Run(); err != nil {
+		if ee, ok := err.(*exec.ExitError); ok && ee.ExitCode() == 3 && os.Getenv("YGG_REQUIRE_BROWSER") == "" {
+			t.Skipf("no browser for the template's Playwright (set YGG_REQUIRE_BROWSER to fail instead): %.300s", stderr.String())
+		}
+		t.Fatalf("the probe: %v\n%.4000s", err, stderr.String())
+	}
+	if err := json.Unmarshal(stdout.Bytes(), got); err != nil {
+		t.Fatalf("%v: %.2000s", err, stdout.String())
+	}
+}
+
 // The built /styleguide in a real browser: every variant and state draws differently, each is what the design
 // input's reference draws, and a real pseudo-class draws what data-state shows. It needs the Chromium of the
 // template's Playwright and skips without it, as the theme's browser test does.
@@ -290,28 +316,12 @@ func TestTheStyleguideShowsEveryComponentAsTheReferenceDoes(t *testing.T) {
 			tok := loadDesignTokens(t, input)
 			dir := scaffolded(t, input)
 			app := served(t, dir)
-			if err := os.WriteFile(filepath.Join(dir, "probe.mjs"), []byte(componentsProbe), 0o644); err != nil {
-				t.Fatal(err)
-			}
 			reference, err := filepath.Abs(filepath.Join(input, "reference", "playground.html"))
 			if err != nil {
 				t.Fatal(err)
 			}
-			probe := exec.Command("node", "probe.mjs")
-			probe.Dir = dir
-			probe.Env = append(os.Environ(), "APP="+app, "REFERENCE=file://"+reference)
-			var stdout, stderr bytes.Buffer
-			probe.Stdout, probe.Stderr = &stdout, &stderr
-			if err := probe.Run(); err != nil {
-				if ee, ok := err.(*exec.ExitError); ok && ee.ExitCode() == 3 && os.Getenv("YGG_REQUIRE_BROWSER") == "" {
-					t.Skipf("no browser for the template's Playwright (set YGG_REQUIRE_BROWSER to fail instead): %.300s", stderr.String())
-				}
-				t.Fatalf("the probe: %v\n%.4000s", err, stderr.String())
-			}
 			var got seenComponents
-			if err := json.Unmarshal(stdout.Bytes(), &got); err != nil {
-				t.Fatalf("%v: %.2000s", err, stdout.String())
-			}
+			probePage(t, dir, app, componentsProbe, []string{"REFERENCE=file://" + reference}, &got)
 			if len(got.Outside) != 0 || len(got.Errors) != 0 {
 				t.Errorf("requests to another server: %v; page errors: %v", got.Outside, got.Errors)
 			}
@@ -356,6 +366,133 @@ func compareWithReference(t *testing.T, got seenComponents) {
 				}
 			}
 		}
+	}
+}
+
+// pressProbe hovers and presses each pressable part of the built /styleguide with the pointer, with and without
+// reduced motion, and a link it puts inside a sentence. It reads what the browser draws: a transform on a run of text
+// is in the computed style and changes nothing, so the boxes and the pixels are read too.
+const pressProbe = `import { chromium } from "@playwright/test";
+let browser;
+try {
+  browser = await chromium.launch();
+} catch (e) {
+  console.error(String(e));
+  process.exit(3);
+}
+const part = (c, v, s, more = "") => '[data-component="' + c + '"][data-variant="' + v + '"][data-state="' + s + '"]' + more;
+const link = (v, s) => '[data-component="navigation"][data-variant="' + v + '"] [data-part="link"][data-state="' + s + '"]';
+const targets = {
+  "button": part("button", "filled", "default"),
+  "underlined link": part("link", "underlined", "default"),
+  "colour link": part("link", "colour", "default"),
+  "navigation link": link("left", "default"),
+  "current navigation link": link("centre", "current"),
+  "link in a sentence": "#sentence a",
+};
+const read = (el) => el.evaluate(async (el) => {
+  await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+  await Promise.all(el.getAnimations().map((a) => a.finished));
+  const s = getComputedStyle(el);
+  return {
+    filter: s.filter, transform: s.transform, line: s.textDecorationLine,
+    property: s.transitionProperty, duration: s.transitionDuration, motion: s.getPropertyValue("--motion-duration").trim(),
+    width: el.getBoundingClientRect().width,
+    boxes: [...el.getClientRects()].map((b) => [b.x, b.y, b.width, b.height].map((v) => Math.round(v * 10) / 10)),
+  };
+});
+const out = {};
+for (const motion of ["no-preference", "reduce"]) {
+  const context = await browser.newContext({ reducedMotion: motion, viewport: { width: 1280, height: 900 } });
+  const page = await context.newPage();
+  await page.goto(process.env.APP + "styleguide");
+  await page.getByRole("heading", { name: "Styleguide" }).waitFor();
+  await page.evaluate(() => document.fonts.ready);
+  await page.evaluate(() => {
+    const p = document.createElement("p");
+    p.id = "sentence";
+    p.style.width = "260px";
+    p.innerHTML = 'Some words before <a class="ui-link" data-variant="underlined" href="#top">a rather long link that has to wrap over several lines</a> and after.';
+    document.querySelector("main").prepend(p);
+  });
+  for (const [name, selector] of Object.entries(targets)) {
+    const el = page.locator(selector).first();
+    await el.scrollIntoViewIfNeeded();
+    await page.mouse.move(0, 0);
+    const now = async () => ({ ...(await read(el)), pixels: (await el.screenshot()).toString("base64") });
+    const row = { base: await now() };
+    const [x, y] = await el.evaluate((el) => {
+      const b = [...el.getClientRects()].sort((a, b) => b.width - a.width)[0];
+      return [b.x + b.width / 2, b.y + b.height / 2];
+    });
+    await page.mouse.move(x, y);
+    row.hover = await now();
+    await page.mouse.down();
+    row.active = await now();
+    // Released away from the part, so that nothing is clicked.
+    await page.mouse.move(0, 0);
+    await page.mouse.up();
+    out[motion + "/" + name] = row;
+  }
+  await context.close();
+}
+await browser.close();
+console.log(JSON.stringify(out));
+`
+
+type drawnPart struct {
+	Filter, Transform, Line, Property, Duration, Motion, Pixels string
+	Width                                                       float64
+	Boxes                                                       [][]float64
+}
+
+// Every pressable part (spec brand tools §5.5: a button, a link, a navigation link) answers a real pointer: hover
+// lowers its brightness by 7% and active scales it to 0.97, both over the motion tokens; a device that asks for
+// reduced motion gets no animation and no scale. A link inside a sentence stays a run of text: it answers hover and
+// wraps as before, and CSS gives it no scale.
+func TestEveryPressablePartAnswersHoverAndPress(t *testing.T) {
+	for _, input := range designInputs {
+		t.Run(filepath.Base(input), func(t *testing.T) {
+			dir := scaffolded(t, input)
+			var got map[string]struct{ Base, Hover, Active drawnPart }
+			probePage(t, dir, served(t, dir), pressProbe, nil, &got)
+			if len(got) != 12 {
+				t.Fatalf("the probe saw %d parts", len(got))
+			}
+			for key, row := range got {
+				motion, name, _ := strings.Cut(key, "/")
+				if row.Hover.Filter != "brightness(0.93)" || row.Hover.Pixels == row.Base.Pixels {
+					t.Errorf("%s: hover draws filter %q, and the pixels changed: %v", key, row.Hover.Filter, row.Hover.Pixels != row.Base.Pixels)
+				}
+				if name == "colour link" && (row.Base.Line != "none" || row.Hover.Line != "underline") {
+					t.Errorf("%s: the underline is %q and %q on hover", key, row.Base.Line, row.Hover.Line)
+				}
+				if name == "link in a sentence" {
+					if len(row.Base.Boxes) < 2 || !reflect.DeepEqual(row.Hover.Boxes, row.Base.Boxes) || !reflect.DeepEqual(row.Active.Boxes, row.Base.Boxes) {
+						t.Errorf("%s: it is drawn in %v, %v on hover and %v pressed; it wraps with its sentence", key, row.Base.Boxes, row.Hover.Boxes, row.Active.Boxes)
+					}
+					continue
+				}
+				if motion == "reduce" {
+					if strings.Trim(row.Base.Duration, "0s, ") != "" || row.Active.Transform != "none" || !reflect.DeepEqual(row.Active.Boxes, row.Base.Boxes) {
+						t.Errorf("%s: duration %q, pressed transform %q: nothing moves", key, row.Base.Duration, row.Active.Transform)
+					}
+					continue
+				}
+				if scale := row.Active.Width / row.Base.Width; scale < 0.968 || scale > 0.972 {
+					t.Errorf("%s: pressed it is %.4f of its width, want 0.97", key, scale)
+				}
+				// The build may write the token's 240ms as .24s.
+				token, err := time.ParseDuration(row.Base.Motion)
+				if err != nil || token <= 0 {
+					t.Fatalf("%s: --motion-duration is %q", key, row.Base.Motion)
+				}
+				want := strconv.FormatFloat(token.Seconds(), 'f', -1, 64) + "s"
+				if row.Base.Property != "filter, transform" || row.Base.Duration != want+", "+want {
+					t.Errorf("%s: it animates %q over %q, want filter and transform over %s", key, row.Base.Property, row.Base.Duration, want)
+				}
+			}
+		})
 	}
 }
 

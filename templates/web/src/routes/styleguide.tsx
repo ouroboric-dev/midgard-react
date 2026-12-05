@@ -159,7 +159,7 @@ export function Styleguide() {
             <a href="#top" aria-current="page" data-part="link" data-state="current">
               Current
             </a>
-            {["default", "hover", "focus"].map((state) => (
+            {["default", "hover", "active", "focus"].map((state) => (
               <a key={state} href="#top" data-part="link" data-state={state}>
                 {title(state)}
               </a>
