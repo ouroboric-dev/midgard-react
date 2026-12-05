@@ -1,0 +1,164 @@
+package midgard
+
+import (
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"regexp"
+	"strings"
+	"testing"
+)
+
+// The fixture design inputs: a made-up company's identity folder, in the shape the brand tools spec's token
+// contract (§5.5) and reference (§5.8) give it. The second one differs in colours, roles and variants, so a test
+// can prove that a product follows its input.
+var designInputs = []string{"testdata/design-input", "testdata/design-input-alt"}
+
+type designTokens struct {
+	Light map[string]string `json:"light"`
+	Dark  map[string]string `json:"dark"`
+	Type  struct {
+		Fonts map[string]struct {
+			Family  string `json:"family"`
+			Weights []int  `json:"weights"`
+			Weight  int    `json:"weight"`
+			Strong  int    `json:"strong"`
+			Files   string `json:"files"`
+			Licence string `json:"licence"`
+		} `json:"fonts"`
+		Scale struct {
+			Sizes map[string]float64 `json:"sizes"`
+		} `json:"scale"`
+	} `json:"type"`
+	Space       []float64          `json:"space"`
+	Radius      map[string]float64 `json:"radius"`
+	Elevation   map[string]string  `json:"elevation"`
+	Motion      map[string]any     `json:"motion"`
+	Focus       map[string]any     `json:"focus"`
+	Target      float64            `json:"target"`
+	Breakpoints []float64          `json:"breakpoints"`
+	Components  map[string]string  `json:"components"`
+}
+
+func readInput(t *testing.T, dir, name string) string {
+	t.Helper()
+	b, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(name)))
+	if err != nil {
+		t.Fatalf("%v", err)
+	}
+	return string(b)
+}
+
+func loadDesignTokens(t *testing.T, dir string) designTokens {
+	t.Helper()
+	var tok designTokens
+	if err := json.Unmarshal([]byte(readInput(t, dir, "tokens.json")), &tok); err != nil {
+		t.Fatalf("%s/tokens.json: %v", dir, err)
+	}
+	return tok
+}
+
+func TestDesignInputHoldsTheTokenContract(t *testing.T) {
+	hex := regexp.MustCompile(`^#[0-9A-Fa-f]{6}$`)
+	for _, dir := range designInputs {
+		tok := loadDesignTokens(t, dir)
+		css := readInput(t, dir, "tokens.css")
+		for mode, palette := range map[string]map[string]string{"light": tok.Light, "dark": tok.Dark} {
+			for _, k := range []string{"bg", "surface", "border", "text", "muted", "accent", "accent-text", "on-accent", "ok", "warn", "crit"} {
+				if !hex.MatchString(palette[k]) {
+					t.Errorf("%s: %s.%s = %q, want #RRGGBB", dir, mode, k, palette[k])
+				} else if !strings.Contains(css, "--color-"+k+": "+palette[k]+";") {
+					t.Errorf("%s: tokens.css does not set --color-%s to the %s value %s", dir, k, mode, palette[k])
+				}
+			}
+		}
+		for _, role := range []string{"wordmark", "display", "heading", "body", "ui"} {
+			f := tok.Type.Fonts[role]
+			if f.Family == "" || f.Files == "" || f.Licence == "" || f.Weight == 0 || f.Strong < f.Weight || len(f.Weights) == 0 {
+				t.Errorf("%s: type.fonts.%s is not complete: %+v", dir, role, f)
+				continue
+			}
+			folder := filepath.Join(dir, filepath.FromSlash(f.Files))
+			faces, _ := filepath.Glob(filepath.Join(folder, "*.ttf"))
+			if _, err := os.Stat(filepath.Join(folder, "OFL.txt")); err != nil || len(faces) == 0 {
+				t.Errorf("%s: %s needs a font file and its licence in %s", dir, role, f.Files)
+			}
+			if !strings.Contains(css, `--font-`+role+`: "`+f.Family+`"`) {
+				t.Errorf("%s: tokens.css does not set --font-%s to %s", dir, role, f.Family)
+			}
+		}
+		for _, size := range []string{"small", "body", "h3", "h2", "h1", "display"} {
+			if tok.Type.Scale.Sizes[size] <= 0 {
+				t.Errorf("%s: type.scale.sizes.%s is missing", dir, size)
+			}
+		}
+		for _, r := range []string{"sm", "md", "lg", "button"} {
+			if _, ok := tok.Radius[r]; !ok {
+				t.Errorf("%s: radius.%s is missing", dir, r)
+			}
+		}
+		if len(tok.Space) == 0 || tok.Elevation["card"] == "" || tok.Elevation["overlay"] == "" || len(tok.Motion) == 0 || len(tok.Focus) == 0 || tok.Target < 24 || len(tok.Breakpoints) == 0 {
+			t.Errorf("%s: a foundation is missing", dir)
+		}
+		for _, c := range []string{"button", "link", "card", "message", "nav", "image", "icons"} {
+			if tok.Components[c] == "" {
+				t.Errorf("%s: components.%s is not chosen", dir, c)
+			}
+		}
+	}
+}
+
+func TestDesignInputIsWholeAndSelfContained(t *testing.T) {
+	url := regexp.MustCompile(`url\("?([^")]+)"?\)`)
+	for _, dir := range designInputs {
+		faces := url.FindAllStringSubmatch(readInput(t, dir, "fonts.css"), -1)
+		if len(faces) == 0 {
+			t.Errorf("%s: fonts.css names no font file", dir)
+		}
+		for _, m := range faces {
+			if _, err := os.Stat(filepath.Join(dir, filepath.FromSlash(m[1]))); err != nil {
+				t.Errorf("%s: fonts.css names %s: %v", dir, m[1], err)
+			}
+		}
+		for _, logo := range []string{"logo/logo.svg", "logo/logo-dark.svg"} {
+			if !strings.Contains(readInput(t, dir, logo), "<svg") {
+				t.Errorf("%s: %s is not an SVG", dir, logo)
+			}
+		}
+		components := readInput(t, dir, "reference/components.css")
+		for _, class := range []string{".ds-btn", ".ds-link", ".ds-field", ".ds-card", ".ds-message", ".ds-nav", ".ds-image", ".ds-icon"} {
+			if !strings.Contains(components, class) {
+				t.Errorf("%s: reference/components.css has no %s", dir, class)
+			}
+		}
+		page := readInput(t, dir, "reference/playground.html")
+		if regexp.MustCompile(`(?i)(src|href)="https?:|url\("?https?:`).MatchString(page) {
+			t.Errorf("%s: reference/playground.html loads from the network", dir)
+		}
+		for _, mode := range []string{"light", "dark"} {
+			for _, width := range []string{"390", "820", "1280"} {
+				shot := "reference/screenshots/" + mode + "-" + width + ".png"
+				if _, err := os.Stat(filepath.Join(dir, filepath.FromSlash(shot))); err != nil {
+					t.Errorf("%s: %v", dir, err)
+				}
+			}
+		}
+	}
+}
+
+func TestSecondDesignInputDiffers(t *testing.T) {
+	a, b := loadDesignTokens(t, designInputs[0]), loadDesignTokens(t, designInputs[1])
+	for _, k := range []string{"bg", "accent"} {
+		if a.Light[k] == b.Light[k] || a.Dark[k] == b.Dark[k] {
+			t.Errorf("the two inputs share %s", k)
+		}
+	}
+	if a.Type.Fonts["display"].Family == b.Type.Fonts["display"].Family {
+		t.Error("the two inputs share the display face")
+	}
+	for c, v := range a.Components {
+		if v == b.Components[c] {
+			t.Errorf("the two inputs share the %s variant %s", c, v)
+		}
+	}
+}
