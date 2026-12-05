@@ -46,6 +46,7 @@ prism mock --host 127.0.0.1 --port "$mock_port" contracts/api.openapi.yaml >"$lo
 pids+=($!)
 wait_for "$mock_port" mock
 echo "== build"
+ygg_logged build "the theme could not be made from design/" ygg_theme "$PWD"
 ygg_logged type "tsc failed" node_modules/.bin/tsc --noEmit -p .ygg-tsconfig.json
 ygg_logged build "vite build failed" node_modules/.bin/vite build --config .ygg-vite.config.ts
 echo "== app"

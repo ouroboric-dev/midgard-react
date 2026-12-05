@@ -50,7 +50,7 @@ change proposal `2026-10-17-realm-leaf-naming`).
   pathspec a line: the CI and dev container (`.github/`, `.devcontainer/`), `.pre-commit-config.yaml`, the
   markdown, YAML, shell and secret-scan configs, and the licensing files. `web-protected.sh`, the first step of
   every rung, adds the web names (`.npmrc`, `eslint.config.*`, `.eslintrc*`, `tsconfig*.json`, `vite.config.*`,
-  `vitest.config.*`, `vitest.workspace.*`, `playwright.config.*`) and refuses a task's change to any of them:
+  `vitest.config.*`, `vitest.workspace.*`, `playwright.config.*`, and the theme generator `theme.mjs`) and refuses a task's change to any of them:
   added, changed, deleted, moved, swapped for a symlink, untracked or ignored by `.gitignore`, against `main`.
   `main` is the branch: a tag or another ref called `main` does not count. The `**/` entries skip
   `node_modules/`, where installed packages keep config files of their own, in the listing of untracked files
@@ -61,6 +61,17 @@ change proposal `2026-10-17-realm-leaf-naming`).
   byte-for-byte copy, and `check-repos.sh --check shared` fails when they differ. The Containerfile bakes it
   with the folder into `/opt/ygg/checks`. The rungs still run the tool configs baked beside the scripts, not
   the leaf's.
+- The theme (spec §9.4, UI realms): a run puts the design input at the leaf's `design/`, in a commit on top of
+  the template. `templates/web/theme.mjs` (Node's standard library) writes `src/theme.css` from it: the input's
+  `@font-face` rules (the build serves the font files as the product's own), its `tokens.css`, the shadcn/ui
+  variables made from the contract's properties, and Tailwind's `@theme` with the stock colours, fonts, weights,
+  sizes, line heights, corners, depths, easings and breakpoints taken out and the design's put in (spacing steps
+  are `s1`, `s2`, … beside Tailwind's multiples). The file is not committed: `npm run dev`, `npm run build` (so
+  `run.sh` and `release.sh`) and `init.sh` make it, and the rungs that build (`web-static`, `web-e2e`,
+  `accept-e2e`) make it with the copy baked in `devcontainer/checks/config/theme.mjs` (byte for byte the
+  template's), never the leaf's (a leaf with no `theme.mjs`, made from an older template, is left alone). A task
+  may not change the leaf's `theme.mjs`. With no `design/` the theme holds no value; a `design/` it cannot read
+  fails the build.
 - `templates/web/`: the leaf a new web app starts from: Vite, React, TypeScript, Tailwind, TanStack Router
   and Query, a typed client for the contract, a tested component and a Playwright spec. It also holds the
   leaf run contract's `run.sh` (change proposal `2026-10-21-leaf-run-contract`): with `PORT` set it builds the
@@ -89,7 +100,10 @@ copy current, or the gate escalates. The pack sets no `routing` block.
 `go test ./...` checks the pack against Gungnir's schemas and the implementer prompt; runs the scripts on
 small leaves with stand-ins for the image's tools (and python3 for the servers); and builds the template,
 which needs the npm registry the first time (set `YGG_REQUIRE_TEMPLATES` to fail instead of skipping when
-it cannot be reached). The image and the tools in it are checked on a real engine (Phase 5b, v0-H14).
+it cannot be reached). The theme's tests give a scaffolded copy a fixture design input; one of them reads the
+built product in the template's Playwright Chromium and skips when there is none, as in this repo's CI (set
+`YGG_REQUIRE_BROWSER` to fail instead). The image and the tools in it are checked on a real engine (Phase 5b,
+v0-H14).
 
 ## CI
 

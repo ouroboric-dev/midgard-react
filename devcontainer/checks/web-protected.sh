@@ -3,7 +3,7 @@
 # The files that configure the checks of a product are protected: the dev container, the CI, the lint, licence
 # and base-CI configuration, and the web tool configuration (.npmrc, ESLint, TypeScript, Vite, Vitest,
 # Playwright). The list is protected-common beside this script (the same file in every build realm) plus the
-# web names below. A task's change to one is refused, against the commit the task started from (main): added,
+# web names below (and the theme generator, theme.mjs). A task's change to one is refused, against the commit the task started from (main): added,
 # changed, deleted, moved, swapped for a symlink (a type change), not added to git yet, or hidden by .gitignore.
 # The rungs read none of the leaf's tool configs (they run copies baked into the image, web-configs.sh), so a
 # config changed, hidden or planted in the leaf changes nothing; it is refused all the same. A leaf .npmrc changes
@@ -51,6 +51,8 @@ if [ "$((${#roots[@]} + ${#globs[@]}))" -eq 0 ]; then
   refuse "protected: the list of protected files, protected-common, is missing or empty (looked for $list), so they cannot be checked."
   exit 1
 fi
+# The theme's generator at the leaf's top is run by npm's build and the release; the rungs run a baked copy.
+roots+=('theme.mjs')
 # The root .npmrc is named plain as well as by the glob below: the plain pathspec also matches a folder of that name.
 roots+=('.npmrc')
 globs+=(':(glob)**/.npmrc' ':(glob)**/eslint.config.*' ':(glob)**/.eslintrc*' ':(glob)**/tsconfig*.json'

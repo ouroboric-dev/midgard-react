@@ -13,5 +13,5 @@ async function readHealth(): Promise<string> {
 export function HealthBadge() {
   const health = useQuery({ queryKey: ["health"], queryFn: readHealth, refetchInterval: 30_000 });
   const text = health.isPending ? "checking" : health.isError ? "not reachable" : health.data;
-  return <p className="text-sm text-neutral-600">API: {text}</p>;
+  return <p className="text-small text-muted-foreground">API: {text}</p>;
 }

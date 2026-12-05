@@ -1,7 +1,7 @@
 #!/bin/sh
 # Starts this leaf on $PORT: builds the bundle, then serves it in the foreground (node serve.mjs). It installs
-# nothing: ./init.sh installs the packages first. It reads no secret and writes only dist/ in this folder (ignored
-# by git) and what npm and tsc keep in their own caches.
+# nothing: ./init.sh installs the packages first. It reads no secret and writes only dist/ and src/theme.css in this
+# folder (ignored by git) and what npm and tsc keep in their own caches.
 set -eu
 cd "$(dirname "$0")"
 

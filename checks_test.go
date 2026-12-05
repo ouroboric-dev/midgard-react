@@ -482,11 +482,12 @@ func TestTheTemplatesToolConfigsAreTheBakedOnes(t *testing.T) {
 		t.Fatal(err)
 	}
 	// deps-policy.json is data for web-deps.sh, not a tool config (see deps_test.go); serve.mjs is the server the
-	// acceptance run starts (TestBakedServeIsTheTemplates).
-	if len(entries) != len(bakedConfigs)+2 {
-		t.Errorf("devcontainer/checks/config has %d files, want the %d tool configs %v, deps-policy.json and serve.mjs", len(entries), len(bakedConfigs), bakedConfigs)
+	// acceptance run starts (TestBakedServeIsTheTemplates); theme.mjs makes the theme before a rung builds
+	// (theme_test.go).
+	if len(entries) != len(bakedConfigs)+3 {
+		t.Errorf("devcontainer/checks/config has %d files, want the %d tool configs %v, deps-policy.json, serve.mjs and theme.mjs", len(entries), len(bakedConfigs), bakedConfigs)
 	}
-	for _, name := range []string{"serve.mjs", "deps-policy.json"} {
+	for _, name := range []string{"serve.mjs", "theme.mjs", "deps-policy.json"} {
 		if _, err := os.Stat(bakedPath(name)); err != nil {
 			t.Errorf("no baked %s: %v", name, err)
 		}
@@ -837,7 +838,7 @@ func wentOn(out string, bin string) bool {
 
 // webProtected are the names the web realm adds to the shared list (protected-common).
 var webProtected = []string{":(glob)**/.npmrc", ":(glob)**/eslint.config.*", ":(glob)**/.eslintrc*", ":(glob)**/tsconfig*.json",
-	":(glob)**/vite.config.*", ":(glob)**/vitest.config.*", ":(glob)**/vitest.workspace.*", ":(glob)**/playwright.config.*"}
+	":(glob)**/vite.config.*", ":(glob)**/vitest.config.*", ":(glob)**/vitest.workspace.*", ":(glob)**/playwright.config.*", "theme.mjs"}
 
 // commonProtected is what protected-common must name. The test reads the file for the cases, so this list is what
 // stops a line taken out of the file from taking its cases with it.
