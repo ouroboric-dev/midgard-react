@@ -16,6 +16,8 @@ checks:
   deps: [/opt/ygg/checks/web-deps.sh]
   security: [/opt/ygg/checks/web-security.sh]
   e2e: [/opt/ygg/checks/web-e2e.sh]
+  # The merge gate's: the acceptance run of a pointer move compares too, so it is no rung of leaf.checks.
+  fidelity: [/opt/ygg/checks/web-fidelity.sh]
   accept: [/opt/ygg/checks/accept-e2e.sh]
 leaf:
   description: A React web app that talks to its API through a typed contract

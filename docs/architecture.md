@@ -98,6 +98,22 @@ change proposal `2026-10-17-realm-leaf-naming`).
   `src/theme.css`, while the leaf has `theme.mjs`), `index.html`, the sheets, pages and scripts of `public/`, and any
   file of the leaf those import. No file or comment of the leaf configures or silences it. It reads text: a value
   put together at run time, and numbers that are none of these (widths, border widths, offsets), it does not find.
+- The fidelity check (spec §9.5, merge gate): `lib/fidelity.mjs` has the stack's headless browser (the globally
+  installed Playwright and its Chromium, not a package of the leaf) draw the built `/styleguide` and the design
+  input's `reference/playground.html`, in light and dark at 390, 820 and 1280 pixels, and compare the computed
+  styles of every base component, variant and state, and the size of the icons and logo. Each `data-state` specimen
+  is compared with the reference put in that state, and so is the default specimen the browser itself puts in it.
+  Each difference is a failure naming the component, the state, the mode, the width, the property and both values
+  (a result holds 100: one of each kind comes first, and the last says how many more the log has). The list of
+  specimens is the check's own, so a specimen left out or hidden is a finding, as is one the reference lacks. The
+  styles are read in a browser world the page's scripts do not reach; the reference's scripts do not run and it
+  loads nothing; a reference page that is a link, or that changed while the leaf was built, is a finding. The
+  product is served from `dist/` by the script itself, with no API and no other server. It runs in the acceptance
+  run of a pointer move (`accept-e2e.sh`, after the web build and before the leaf's specs), so at the merge gate and
+  not in a task's loop; `web-fidelity.sh` (the pack's `fidelity` check, no rung of the ladder) runs it alone in a
+  leaf. A leaf with `theme.mjs` and no `design/` fails; one with neither has nothing to compare. What it proves is
+  that `/styleguide` looks as the reference does: that the product's screens use those components is for the token
+  check and the reviewers.
 - `templates/web/`: the leaf a new web app starts from: Vite, React, TypeScript, Tailwind, TanStack Router
   and Query, a typed client for the contract, a tested component and a Playwright spec. It also holds the
   leaf run contract's `run.sh` (change proposal `2026-10-21-leaf-run-contract`): with `PORT` set it builds the
@@ -129,7 +145,9 @@ which needs the npm registry the first time (set `YGG_REQUIRE_TEMPLATES` to fail
 it cannot be reached). The theme's and the components' tests give a scaffolded copy a fixture design input; two of them read the
 built product in the template's Playwright Chromium (the components' one compares each specimen of `/styleguide`
 with the fixture's reference page) and skip when there is none, as in this repo's CI (set `YGG_REQUIRE_BROWSER` to
-fail instead). The image and the tools in it are checked on a real engine (Phase 5b,
+fail instead). So do the fidelity check's tests that draw a page: they run `web-fidelity.sh` on a scaffolded leaf,
+as it is for each fixture and with a deliberate drift for each family of properties, with the leaf's Playwright in
+place of the stack's (`YGG_PLAYWRIGHT`). The image and the tools in it are checked on a real engine (Phase 5b,
 v0-H14).
 
 ## CI

@@ -423,6 +423,7 @@ func TestTheRungsThatBuildGenerateTheThemeWithTheBakedGenerator(t *testing.T) {
 	bin := t.TempDir()
 	stub(t, bin, "prism", serve("--port"))
 	webTools(t, bin, seeTheme(bin))
+	nodeStub(t, bin) // the build here writes no product to compare (fidelity_test.go)
 	web := map[string]string{}
 	for name, body := range files {
 		web["repos/web/"+name] = body
