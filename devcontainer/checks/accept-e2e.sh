@@ -2,7 +2,8 @@
 # The acceptance run of a pointer move (spec §4.5, §9.5): the whole product, as it would be built, on a
 # snapshot of the project in the acceptance sandbox, which has the services of every leaf. It checks that the
 # API still keeps what the web app's copy of the contract promises, builds the API, starts it against
-# Postgres, builds the web app and runs its Playwright specs against both. The leaves are at repos/api and repos/web unless
+# Postgres, builds the web app, compares its /styleguide with its design input (the fidelity check, lib/fidelity.sh)
+# and runs its Playwright specs against both. The leaves are at repos/api and repos/web unless
 # YGG_API_DIR and YGG_WEB_DIR say otherwise. A product with no server of its own has no API leaf (no folder
 # for it): then the oasdiff, build and start steps are skipped, and the web app runs its specs against a mock
 # of its own copy of the contract (Prism), or against no API when it has no copy. Run in the top folder of the snapshot.
@@ -11,11 +12,15 @@ set -euo pipefail
 . "$(dirname "$0")/web-configs.sh"
 # shellcheck source-path=SCRIPTDIR source=lib/result.sh
 . "$(dirname "$0")/lib/result.sh"
+# shellcheck source-path=SCRIPTDIR source=lib/fidelity.sh
+. "$(dirname "$0")/lib/fidelity.sh"
 trap 'rc=$?; ygg_finish "$rc"' EXIT
 api="${YGG_API_DIR:-repos/api}" web="${YGG_WEB_DIR:-repos/web}" wait_s="${YGG_E2E_WAIT:-60}"
 api_port="${YGG_API_PORT:-8080}" app_port="${YGG_APP_PORT:-4173}"
 db_host="${YGG_DB_HOST:-postgres}" db_port="${YGG_DB_PORT:-5432}"
 s3_endpoint="${YGG_S3_ENDPOINT:-http://s3:8333}" s3_bucket=ygg-store
+# Taken before anything of a leaf runs (the API, the web app's build): the fidelity check compares with this page.
+reference="$(ygg_fidelity_reference "$web")"
 has_api=1
 [ -e "$api" ] || has_api=0
 if [ "$has_api" -eq 1 ]; then
@@ -92,6 +97,8 @@ ygg_configs_install "$web"
 ygg_logged build "the theme could not be made from design/" ygg_theme "$web"
 # shellcheck disable=SC2016 # the script is bash -c's, expanded there
 ygg_logged build "tsc or vite build failed" bash -c 'cd "$1" && node_modules/.bin/tsc --noEmit -p .ygg-tsconfig.json && node_modules/.bin/vite build --config .ygg-vite.config.ts' _ "$web"
+# Before the leaf's own specs run: they are its code, and could rewrite the bundle.
+if ygg_fidelity_wanted "$web"; then ygg_fidelity "$web" "$reference"; fi
 echo "== start the web app"
 store=""
 if [ "$has_api" -eq 1 ]; then
