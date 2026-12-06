@@ -9,6 +9,10 @@
 // findings, a line each, go to FINDINGS. It exits 0 with none, 1 with findings, 2 when the views are not as promised or it
 // is stopped, and 3 when it cannot run (no browser). Its packages are the a11y project's, baked beside the checks.
 //
+// The built page is photographed with a prepared session and nothing else: localStorage "session" = "sample" and the
+// cookie session=sample on the app's origin, written before the view loads. A guard that needs another name still
+// redirects, and the caption says so.
+//
 // The app is not trusted. The browser loads the app's origin and nothing else: an image that the app asks for and its
 // build does not hold, and any image from another origin, shows a placeholder, and every other request is refused,
 // sockets too. Downloads and service workers are off. The prototype loads with scripts off and nothing else. A page
@@ -35,6 +39,10 @@ const pageMs = Number(process.env.YGG_SCREENS_PAGE_MS) || 20_000;
 const quietMs = 3_000;
 const prototypeOrigin = "http://prototype.ygg.invalid";
 const appOrigin = new URL(app).origin;
+// The prepared session (spec §9.5): the names are the realm's, fixed here and never read from the leaf's packages. The
+// value is data; the mock accepts any.
+const sessionName = "session";
+const sessionValue = "sample";
 
 const findings = [];
 const find = (line) => {
@@ -230,6 +238,8 @@ async function built(view, mode, width, routed) {
   const context = await browser.newContext({ colorScheme: mode, reducedMotion: "reduce", viewport: { width, height: 900 }, serviceWorkers: "block", acceptDownloads: false });
   try {
     await context.addInitScript(keepRoutes);
+    await context.addInitScript(([name, value]) => window.localStorage.setItem(name, value), [sessionName, sessionValue]);
+    await context.addCookies([{ name: sessionName, value: sessionValue, url: appOrigin }]);
     await context.route("**/*", guard(view));
     await context.routeWebSocket(/.*/, (socket) => quietly(socket.close()));
     const tab = await context.newPage();
