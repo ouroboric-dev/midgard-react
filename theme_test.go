@@ -68,6 +68,7 @@ func builtCSS(t *testing.T, dir string) string {
 }
 
 func TestAScaffoldedProductTakesItsThemeFromTheDesignInput(t *testing.T) {
+	t.Parallel()
 	for _, input := range designInputs {
 		t.Run(filepath.Base(input), func(t *testing.T) {
 			tok := loadDesignTokens(t, input)
@@ -214,6 +215,7 @@ func rgb(t *testing.T, hex string) string {
 // The built product in a real browser. It needs the Chromium of the template's Playwright; the product CI's image has
 // none, so without it the test skips (YGG_REQUIRE_BROWSER makes that a failure).
 func TestAScaffoldedProductShowsTheDesignInABrowser(t *testing.T) {
+	t.Parallel()
 	pages := map[string]map[string]seenTheme{}
 	for _, input := range designInputs {
 		tok := loadDesignTokens(t, input)
@@ -324,6 +326,7 @@ func needNode(t *testing.T) {
 }
 
 func TestTheThemeIsGeneratedFromTheDesignInput(t *testing.T) {
+	t.Parallel()
 	needNode(t)
 	// A leaf with no design input yet (the template as scaffolded) gets a theme with no value in it.
 	dir := t.TempDir()
@@ -377,6 +380,7 @@ func TestTheThemeIsGeneratedFromTheDesignInput(t *testing.T) {
 
 // A design input that is there and cannot make the theme stops the build with a message naming what is wrong.
 func TestTheThemeRefusesABrokenDesignInput(t *testing.T) {
+	t.Parallel()
 	needNode(t)
 	face := func(url string) string { return "@font-face { font-family: \"X\"; src: url(\"" + url + "\"); }\n" }
 	for name, c := range map[string]struct {
@@ -400,6 +404,7 @@ func TestTheThemeRefusesABrokenDesignInput(t *testing.T) {
 // The ladder's builds make the theme with the generator baked into the image, before vite runs: never with the
 // leaf's own copy, which a task could change.
 func TestTheRungsThatBuildGenerateTheThemeWithTheBakedGenerator(t *testing.T) {
+	t.Parallel()
 	needPython(t)
 	files := map[string]string{"package.json": "{}", ".gitignore": "node_modules/\nsrc/theme.css\n", "contracts/api.openapi.yaml": "openapi: 3.1.0\n",
 		"theme.mjs":         "import { writeFileSync } from 'node:fs';\nwriteFileSync('src/theme.css', 'THE LEAF OWN');\n",
@@ -452,6 +457,7 @@ func TestTheRungsThatBuildGenerateTheThemeWithTheBakedGenerator(t *testing.T) {
 // The template sets no theme of its own: no stock palette, no theme file or design input shipped, and every build
 // makes the theme first.
 func TestTheTemplateSetsNoThemeOfItsOwn(t *testing.T) {
+	t.Parallel()
 	read := func(name string) string {
 		t.Helper()
 		b, err := os.ReadFile(filepath.Join("templates", "web", filepath.FromSlash(name)))

@@ -6,6 +6,7 @@ import (
 )
 
 func TestContractChecksTheTypesAreWhatTheContractSaysAndListsChanges(t *testing.T) {
+	t.Parallel()
 	files := map[string]string{"package.json": "{}", "node_modules/.keep": "", ".gitignore": "node_modules/\n", "contracts/api.openapi.yaml": "openapi: 3.1.0\n", "src/api/schema.d.ts": "types\n"}
 	dir := repo(t, files)
 	work(t, dir, map[string]string{"contracts/api.openapi.yaml": "openapi: 3.1.0\ninfo: {}\n"})
@@ -37,6 +38,7 @@ printf '%s\n' '` + generates + `' > "$out"
 }
 
 func TestContractInstallsCleanAndGeneratesWithTheInstalledTool(t *testing.T) {
+	t.Parallel()
 	dir := repo(t, map[string]string{"package.json": "{}", ".gitignore": "node_modules/\n", "contracts/api.openapi.yaml": "openapi: 3.1.0\n", "src/api/schema.d.ts": "types\n"})
 	work(t, dir, map[string]string{"contracts/api.openapi.yaml": "openapi: 3.1.0\ninfo: {}\n"})
 	bin := stubs(t, "vacuum", "oasdiff")
@@ -52,6 +54,7 @@ printf '%s\n' 'other types' > "$out"
 }
 
 func TestSecurityStopsOnAVulnerabilityFromEitherSource(t *testing.T) {
+	t.Parallel()
 	dir := repo(t, map[string]string{"package.json": "{}"})
 	bin := stubs(t, "osv-scanner")
 	webTools(t, bin, nil)

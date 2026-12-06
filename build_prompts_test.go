@@ -12,10 +12,12 @@ import (
 var buildPrompts = []string{"implementer.md"}
 
 func TestEveryBuildPromptIsThereAndKeepsTheBenchmarkOutOfAgentsReach(t *testing.T) {
+	t.Parallel()
 	sensible(t, buildPrompts)
 }
 
 func TestThePromptsNameOnlyScriptsAndCommandsThatExist(t *testing.T) {
+	t.Parallel()
 	pkg, err := os.ReadFile(filepath.Join("templates", "web", "package.json"))
 	if err != nil {
 		t.Fatal(err)

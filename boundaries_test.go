@@ -144,6 +144,7 @@ export const HomeView = () => <p>Example Studio</p>;
 }
 
 func TestEveryCrossingOfTheImportTableIsAFindingWithItsLine(t *testing.T) {
+	t.Parallel()
 	check := boundariesChecker(t)
 	// run puts body at file in the passing leaf and wants the one finding of rule on line.
 	run := func(name, file, body string, line, rule string, more ...map[string]string) {
@@ -448,6 +449,7 @@ func TestEveryCrossingOfTheImportTableIsAFindingWithItsLine(t *testing.T) {
 // The globals and the ways out of the table (spec §9.5). Nothing a leaf holds turns a finding off: no comment, no
 // setting of its tools and no setting planted for the checker.
 func TestNoCommentOrConfigOfTheLeafTurnsTheBoundariesOff(t *testing.T) {
+	t.Parallel()
 	check := boundariesChecker(t)
 	// run puts body at file in the passing leaf and wants the one finding of rule on line.
 	run := func(name, file, body string, line, rule string, more ...map[string]string) {
@@ -751,6 +753,7 @@ func TestNoCommentOrConfigOfTheLeafTurnsTheBoundariesOff(t *testing.T) {
 // The image holds the checker's project where only root writes, installed as its lock file says with no package
 // script run, and the project passes the realm's dependency policy and npm's audit.
 func TestTheCheckersProjectIsBakedIntoTheImageAndPassesTheDependencyPolicy(t *testing.T) {
+	t.Parallel()
 	cf, err := os.ReadFile(filepath.Join("devcontainer", "Containerfile"))
 	if err != nil {
 		t.Fatal(err)
@@ -789,6 +792,7 @@ func TestTheCheckersProjectIsBakedIntoTheImageAndPassesTheDependencyPolicy(t *te
 
 // The checker's project is one package, the TypeScript that the template pins, from the same artifact.
 func TestTheCheckersProjectHoldsTheTemplatesParserAlone(t *testing.T) {
+	t.Parallel()
 	read := func(into any, parts ...string) {
 		t.Helper()
 		b, err := os.ReadFile(filepath.Join(parts...))

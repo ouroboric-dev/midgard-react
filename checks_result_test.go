@@ -116,6 +116,7 @@ func readTree(t *testing.T, root string) map[string]string {
 }
 
 func TestEveryCheckWritesATypedResult(t *testing.T) {
+	t.Parallel()
 	needPython(t)
 	conv := converterBin(t)
 	ports := func(t *testing.T) []string {
@@ -217,6 +218,7 @@ func TestEveryCheckWritesATypedResult(t *testing.T) {
 
 // With no YGG_CHECK_RESULT (a local run, a command Odin runs untyped) a check writes nothing and behaves as it did.
 func TestACheckWritesNoResultWithoutTheVariable(t *testing.T) {
+	t.Parallel()
 	bin := t.TempDir()
 	webTools(t, bin, map[string]string{"vitest": ""})
 	dir := repo(t, map[string]string{"package.json": "{}"})
@@ -229,6 +231,7 @@ func TestACheckWritesNoResultWithoutTheVariable(t *testing.T) {
 // A refusal of web-protected.sh is a policy failure, one for each file, whether the script runs on its own or as the
 // first step of a rung.
 func TestAProtectedFileChangeIsAPolicyFailureOfEachRung(t *testing.T) {
+	t.Parallel()
 	conv := converterBin(t)
 	for _, name := range []string{"web-protected.sh", "web-unit.sh", "web-security.sh", "web-deps.sh"} {
 		t.Run(name, func(t *testing.T) {
@@ -264,6 +267,7 @@ func TestAProtectedFileChangeIsAPolicyFailureOfEachRung(t *testing.T) {
 
 // A step after npm ci that fails is reported as itself, not as the install that came before it.
 func TestAFailedConfigInstallIsNotReportedAsNpmCi(t *testing.T) {
+	t.Parallel()
 	conv := converterBin(t)
 	bin := t.TempDir()
 	webTools(t, bin, map[string]string{"vitest": ""})

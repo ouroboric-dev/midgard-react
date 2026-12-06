@@ -112,6 +112,7 @@ func nonLoopbackAddr() string {
 // to API_URL with X-Forwarded-Host and X-Forwarded-Proto, and forwards the bucket's path to S3_ENDPOINT
 // unchanged, with the request's Host and no X-Forwarded-* header, so a presigned signature still matches.
 func TestServeForwards(t *testing.T) {
+	t.Parallel()
 	dir := copyTemplate(t, "web")
 	if err := os.MkdirAll(filepath.Join(dir, "dist/assets"), 0o755); err != nil {
 		t.Fatal(err)
@@ -232,6 +233,7 @@ func mustGet(t *testing.T, u string) *http.Request {
 }
 
 func TestServeListensOnHost(t *testing.T) {
+	t.Parallel()
 	other := nonLoopbackAddr()
 	if other == "" {
 		t.Skip("the machine has no non-loopback address")

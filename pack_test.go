@@ -21,6 +21,7 @@ func loadPack(t *testing.T) *schema.Pack {
 }
 
 func TestTheRealmHoldsNoGraphAndNoStagePrompt(t *testing.T) {
+	t.Parallel()
 	if _, err := os.Stat("graph.yaml"); !os.IsNotExist(err) {
 		t.Errorf("graph.yaml is still here (%v); the graph lives in Voluspa", err)
 	}
@@ -41,6 +42,7 @@ func TestTheRealmHoldsNoGraphAndNoStagePrompt(t *testing.T) {
 }
 
 func TestThePackLoadsAsAFlavorWithTwoStacksFromOneContext(t *testing.T) {
+	t.Parallel()
 	p := loadPack(t)
 	if p.Name != "midgard-react" || p.Graph != "" || p.Leaf == nil {
 		t.Fatalf("pack = %+v", p)
@@ -109,6 +111,7 @@ func TestThePackLoadsAsAFlavorWithTwoStacksFromOneContext(t *testing.T) {
 // Routing finds a contract by its name (Odin: a file name that ends in openapi.yaml). The web template's copy
 // of the API contract must be named so, or the impact index never sees it.
 func TestTheTemplatesContractIsNamedSoRoutingFindsIt(t *testing.T) {
+	t.Parallel()
 	var found []string
 	err := filepath.WalkDir("templates/web", func(p string, d os.DirEntry, err error) error {
 		if err == nil && !d.IsDir() && strings.Contains(d.Name(), "openapi") {

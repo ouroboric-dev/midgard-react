@@ -59,6 +59,7 @@ func loadDesignTokens(t *testing.T, dir string) designTokens {
 }
 
 func TestDesignInputHoldsTheTokenContract(t *testing.T) {
+	t.Parallel()
 	hex := regexp.MustCompile(`^#[0-9A-Fa-f]{6}$`)
 	for _, dir := range designInputs {
 		tok := loadDesignTokens(t, dir)
@@ -109,6 +110,7 @@ func TestDesignInputHoldsTheTokenContract(t *testing.T) {
 }
 
 func TestDesignInputIsWholeAndSelfContained(t *testing.T) {
+	t.Parallel()
 	url := regexp.MustCompile(`url\("?([^")]+)"?\)`)
 	for _, dir := range designInputs {
 		faces := url.FindAllStringSubmatch(readInput(t, dir, "fonts.css"), -1)
@@ -147,6 +149,7 @@ func TestDesignInputIsWholeAndSelfContained(t *testing.T) {
 }
 
 func TestSecondDesignInputDiffers(t *testing.T) {
+	t.Parallel()
 	a, b := loadDesignTokens(t, designInputs[0]), loadDesignTokens(t, designInputs[1])
 	for _, k := range []string{"bg", "accent"} {
 		if a.Light[k] == b.Light[k] || a.Dark[k] == b.Dark[k] {
@@ -165,6 +168,7 @@ func TestSecondDesignInputDiffers(t *testing.T) {
 
 // A leaf of this realm has a user interface, so Odin copies the run's design input into it (v0 spec §4.1, §9.4).
 func TestThePackSaysItsLeafHasAUserInterface(t *testing.T) {
+	t.Parallel()
 	if p := loadPack(t); p.Leaf == nil || !p.Leaf.UI {
 		t.Errorf("pack.yaml does not set leaf.ui, so no leaf of this realm gets the design input")
 	}

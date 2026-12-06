@@ -48,6 +48,7 @@ func stopGroup(cmd *exec.Cmd, exited <-chan error) {
 // The leaf run contract (change proposal 2026-10-21-leaf-run-contract): run.sh, in the leaf with PORT set,
 // serves the leaf on PORT and accepts a connection within 60 seconds.
 func TestRunScriptStarts(t *testing.T) {
+	t.Parallel()
 	dir := copyTemplate(t, "web")
 	needPackages(t, dir)
 	info, err := os.Stat(filepath.Join(dir, "run.sh"))
@@ -95,6 +96,7 @@ func TestRunScriptStarts(t *testing.T) {
 }
 
 func TestRunScriptWithoutPortFails(t *testing.T) {
+	t.Parallel()
 	dir := copyTemplate(t, "web")
 	cmd := exec.Command("./run.sh")
 	cmd.Dir = dir
@@ -109,6 +111,7 @@ func TestRunScriptWithoutPortFails(t *testing.T) {
 }
 
 func TestRunScriptWithoutPackagesSaysRunInit(t *testing.T) {
+	t.Parallel()
 	dir := copyTemplate(t, "web")
 	cmd := exec.Command("./run.sh")
 	cmd.Dir = dir

@@ -145,6 +145,7 @@ func stub(t *testing.T, bin, name, body string) {
 }
 
 func TestDocsAcceptsDocumentsAndNamesEveryProblemOfTheOthers(t *testing.T) {
+	t.Parallel()
 	good := "---\ntitle: A\nstatus: draft\ndate: 2026-10-17\n---\n# A\n\nSee [b](b.md) and [the web](https://example.com/x).\n"
 	if code, out := script(t, leaf(t, map[string]string{"docs/a.md": good, "docs/b.md": good}), "", "docs.sh"); code != 0 || !strings.Contains(out, "docs: ok") {
 		t.Errorf("good documents: exit %d\n%s", code, out)
@@ -189,6 +190,7 @@ func tamper(t *testing.T, dir string, tools ...string) {
 }
 
 func TestStaticInstallsCleanCallsTheToolsByPathAndStopsAtTheFirstProblem(t *testing.T) {
+	t.Parallel()
 	tools := map[string]string{"eslint": "", "tsc": "", "vite": ""}
 	bin := t.TempDir()
 	webTools(t, bin, tools)
@@ -227,6 +229,7 @@ func TestStaticInstallsCleanCallsTheToolsByPathAndStopsAtTheFirstProblem(t *test
 }
 
 func TestStaticRefusesAChangeToWhatIsNotAToolConfigButTheChecksRelyOn(t *testing.T) {
+	t.Parallel()
 	pkg := func(scripts, deps string) string {
 		return `{"scripts": {` + scripts + `}, "dependencies": {` + deps + `}}`
 	}
@@ -287,6 +290,7 @@ func TestStaticRefusesAChangeToWhatIsNotAToolConfigButTheChecksRelyOn(t *testing
 }
 
 func TestUnitInstallsCleanAndRunsVitestByPath(t *testing.T) {
+	t.Parallel()
 	bin := t.TempDir()
 	webTools(t, bin, map[string]string{"vitest": ""})
 	dir := repo(t, map[string]string{"package.json": "{}"})
@@ -303,6 +307,7 @@ func TestUnitInstallsCleanAndRunsVitestByPath(t *testing.T) {
 }
 
 func TestTDDWantsTheNewTestsToFailOnTheCommitTheTaskStartedFrom(t *testing.T) {
+	t.Parallel()
 	start := map[string]string{"package.json": "{}", "node_modules/.keep": "", ".gitignore": "node_modules/\n", "src/a.ts": "export const a = 1;\n", "src/a.test.ts": "// test\n"}
 	// vitest stands in for the real one, installed by "npm ci" into node_modules/.bin: it fails on the parent
 	// when the parent lacks the code the new test needs, as a real run does, and logs where it ran and what
@@ -362,6 +367,7 @@ exit "${STUB_PARENT_EXIT:-0}"
 }
 
 func TestTDDDoesNotTrustAVitestTheAgentLeftInNodeModules(t *testing.T) {
+	t.Parallel()
 	// The planted vitest fails whatever it runs, which would make "the new tests fail on the parent" true.
 	// The real one, installed clean, passes a test of nothing new, so the check must refuse.
 	start := map[string]string{"package.json": "{}", ".gitignore": "node_modules/\n", "src/a.ts": "export const a = 1;\n"}
@@ -380,6 +386,7 @@ func TestTDDDoesNotTrustAVitestTheAgentLeftInNodeModules(t *testing.T) {
 }
 
 func TestTDDSeesAFileThatWasRenamed(t *testing.T) {
+	t.Parallel()
 	body := "export const a = 1;\nexport const b = 2;\nexport const c = 3;\nexport const d = 4;\n"
 	start := map[string]string{"package.json": "{}", ".gitignore": "node_modules/\n", "src/server.ts": body, "src/server.test.ts": "// test " + body}
 	dir := repo(t, start)
@@ -411,6 +418,7 @@ func TestTDDSeesAFileThatWasRenamed(t *testing.T) {
 // scripts of the packages. The tool configs (ESLint, TypeScript, Vite, Vitest, Playwright) are refused too, by
 // TestEveryRungRefusesAChangeToAProtectedFile; the rungs run their own baked copies, not the leaf's.
 func TestEveryWebRungRefusesAChangeToTheScriptsAndNpmrc(t *testing.T) {
+	t.Parallel()
 	start := map[string]string{".gitignore": "node_modules/\n.npmrc.local\n", "package.json": `{"scripts": {"lint": "eslint ."}}`, "contracts/api.openapi.yaml": "x",
 		"eslint.config.js": "export default [];\n", "tsconfig.json": "{}\n", "vite.config.ts": "export default {};\n", "playwright.config.ts": "export default {};\n", "src/a.ts": "export const a = 1;\n"}
 	rungs := packRungs(t)
@@ -453,6 +461,7 @@ func TestEveryWebRungRefusesAChangeToTheScriptsAndNpmrc(t *testing.T) {
 // the agent adds can be its own. Every install of the ladder and of the acceptance run leaves them out; the
 // tools the ladder needs ship their binaries in packages and do not need them.
 func TestEveryNpmInstallOfTheChecksIgnoresScripts(t *testing.T) {
+	t.Parallel()
 	files, err := filepath.Glob(filepath.Join("devcontainer", "checks", "*.sh"))
 	if err != nil || len(files) == 0 {
 		t.Fatalf("no scripts: %v", err)
@@ -489,6 +498,7 @@ var bakedConfigs = []string{"eslint.config.js", "tsconfig.json", "vite.config.ts
 // The baked configs are the one source of truth. The template ships identical copies so a leaf, an editor
 // and `npm run` behave as the ladder does; a copy that drifts is a change nobody reviewed.
 func TestTheTemplatesToolConfigsAreTheBakedOnes(t *testing.T) {
+	t.Parallel()
 	entries, err := os.ReadDir(filepath.Join("devcontainer", "checks", "config"))
 	if err != nil {
 		t.Fatal(err)
@@ -524,6 +534,7 @@ func TestTheTemplatesToolConfigsAreTheBakedOnes(t *testing.T) {
 // No rung calls a tool that reads a config without naming the baked copy it installed: a call with no flag
 // would look for a config in the leaf, which the agent writes.
 func TestEveryToolCallOfTheRungsNamesItsConfig(t *testing.T) {
+	t.Parallel()
 	flag := map[string]string{
 		"eslint":     "--no-config-lookup -c .ygg-eslint.config.js",
 		"tsc":        "-p .ygg-tsconfig.json",
@@ -564,6 +575,7 @@ func TestEveryToolCallOfTheRungsNamesItsConfig(t *testing.T) {
 // The baked configs go into the leaf after npm ci, as fresh files, whatever the agent left at their names:
 // a symlink, a folder, or a file. They are gone again when the rung ends.
 func TestRungsInstallTheBakedConfigsFreshAfterTheInstallAndRemoveThem(t *testing.T) {
+	t.Parallel()
 	probe := func(name string) string { // a tool that logs whether its config is the baked file, a plain one
 		return `if cmp -s ` + name + ` "` + bakedPath(strings.TrimPrefix(name, ".ygg-")) + `" && [ -f ` + name + ` ] && [ ! -L ` + name + ` ]; then r=fresh; else r=STALE; fi
 echo "$0 ` + name + ` $r" >> "$LOG"
@@ -622,6 +634,7 @@ echo "$0 ` + name + ` $r" >> "$LOG"
 }
 
 func TestTDDRunsTheParentWithTheBakedViteConfigAndLeavesTheLeafClean(t *testing.T) {
+	t.Parallel()
 	// web-tdd's vitest stand-in (TestTDDWantsTheNewTests...) fails with exit 4 when the parent lacks the baked
 	// config, so a pass there covers it. Here the leaf's own checks: nothing is left behind.
 	dir := repo(t, map[string]string{"package.json": "{}", ".gitignore": "node_modules/\n", "src/a.ts": "export const a = 1;\n"})
@@ -702,6 +715,7 @@ func skipOffline(t *testing.T, out string) {
 // The unchanged template passes rung 1 and the unit rung with the baked configs, so the move from
 // the leaf's configs to the baked ones changes nothing for a leaf that does not tamper.
 func TestRealRungsPassOnTheUnchangedTemplate(t *testing.T) {
+	t.Parallel()
 	for _, rung := range []string{"web-static.sh", "web-unit.sh"} {
 		dir := realLeaf(t, nil)
 		code, out := script(t, dir, "", rung)
@@ -720,6 +734,7 @@ func TestRealRungsPassOnTheUnchangedTemplate(t *testing.T) {
 // it in the task's diff is refused before the tools run, see below), so the baked config is the one that runs,
 // and each fails on what the weak config would have hidden.
 func TestRealRungsIgnoreAnyConfigTheLeafHas(t *testing.T) {
+	t.Parallel()
 	silence := "export default [{ignores: ['**']}];\n"
 	unused := map[string]string{"src/bad.ts": "const unused = 1;\n"} // a lint error, in the task
 	cases := []struct {
@@ -768,6 +783,7 @@ func TestRealRungsIgnoreAnyConfigTheLeafHas(t *testing.T) {
 // or of its own CI, before it installs or runs anything: the dev container is what a person's editor runs, and
 // the workflow is the product's. Only the product's people change either.
 func TestEveryRungRefusesADevContainerOrWorkflowChange(t *testing.T) {
+	t.Parallel()
 	base := map[string]string{".gitignore": "node_modules/\n", "package.json": `{"scripts": {"lint": "eslint ."}}`, "contracts/api.openapi.yaml": "x",
 		"eslint.config.js": "export default [];\n", "tsconfig.json": "{}\n", "vite.config.ts": "export default {};\n", "playwright.config.ts": "export default {};\n", "src/a.ts": "export const a = 1;\n"}
 	tools := map[string]string{"eslint": "", "tsc": "", "vite": "", "vitest": "", "prism": "", "playwright": ""}
@@ -905,6 +921,7 @@ var webToolStubs = map[string]string{"eslint": "", "tsc": "", "vite": "", "vites
 // before any tool runs: added, changed, deleted, moved away, left untracked, ignored by .gitignore, or swapped
 // for a symlink (a type change).
 func TestEveryRungRefusesAChangeToAProtectedFile(t *testing.T) {
+	t.Parallel()
 	forms := []struct {
 		name   string
 		onMain bool // the file is in the commit the task started from
@@ -1118,6 +1135,7 @@ func TestEveryRungRefusesAChangeToAProtectedFile(t *testing.T) {
 // With no main to compare to, or no list of protected files, every rung fails before any tool runs: it never
 // passes unchecked.
 func TestEveryRungFailsClosedWithoutMainOrList(t *testing.T) {
+	t.Parallel()
 	for _, rung := range packRungs(t) {
 		t.Run(rung+" no main", func(t *testing.T) {
 			t.Parallel()
@@ -1187,6 +1205,7 @@ func ptr(s string) *string { return &s }
 
 // A git command that fails must fail the rung before any tool runs: it never goes on as if nothing changed.
 func TestEveryRungFailsWhenGitFails(t *testing.T) {
+	t.Parallel()
 	for _, rung := range packRungs(t) {
 		t.Run(rung, func(t *testing.T) {
 			t.Parallel()
@@ -1243,6 +1262,7 @@ func copyChecks(t *testing.T, dir string) {
 // A tag called main (a task can create one) at the task's HEAD must not hide the task's change from the
 // rungs that read its base: git resolves a tag before a branch, so a plain main would give them HEAD itself.
 func TestTDDAndContractFindTheBaseOnTheBranchMainNotATag(t *testing.T) {
+	t.Parallel()
 	start := map[string]string{"package.json": "{}", ".gitignore": "node_modules/\n", "src/a.ts": "export const a = 1;\n", "src/a.test.ts": "// test\n",
 		"contracts/api.openapi.yaml": "openapi: 3.1.0\n", "src/api/schema.d.ts": "types\n"}
 	t.Run("tdd", func(t *testing.T) {
@@ -1273,6 +1293,7 @@ func TestTDDAndContractFindTheBaseOnTheBranchMainNotATag(t *testing.T) {
 
 // The git pathspec variables of the environment must not change what the rungs match (B-091).
 func TestEveryRungRefusesAProtectedChangeWithGitPathspecVariablesSet(t *testing.T) {
+	t.Parallel()
 	for _, rung := range packRungs(t) {
 		for _, env := range []string{"GIT_LITERAL_PATHSPECS=1", "GIT_GLOB_PATHSPECS=1", "GIT_NOGLOB_PATHSPECS=1", "GIT_ICASE_PATHSPECS=1"} {
 			t.Run(rung+" "+env, func(t *testing.T) {
@@ -1295,6 +1316,7 @@ func TestEveryRungRefusesAProtectedChangeWithGitPathspecVariablesSet(t *testing.
 
 // web-tdd.sh reads the task's app files with pathspecs of its own; GIT_LITERAL_PATHSPECS must not blind it.
 func TestTDDSeesTheChangeWithGitLiteralPathspecs(t *testing.T) {
+	t.Parallel()
 	dir := repo(t, map[string]string{"package.json": "{}", ".gitignore": "node_modules/\n", "src/a.ts": "export const a = 1;\n", "src/a.test.ts": "// test\n"})
 	work(t, dir, map[string]string{"src/lib/greet.ts": "export const greet = 1;\n"})
 	bin := t.TempDir()
@@ -1307,6 +1329,7 @@ func TestTDDSeesTheChangeWithGitLiteralPathspecs(t *testing.T) {
 
 // A main with no package.json must fail the rung with a message, not silently under pipefail (B-092).
 func TestProtectedSaysSoWhenMainHasNoPackageJSON(t *testing.T) {
+	t.Parallel()
 	dir := repo(t, map[string]string{".gitignore": "node_modules/\n", "src/a.ts": "export const a = 1;\n"})
 	work(t, dir, map[string]string{"package.json": "{}"})
 	code, out := script(t, dir, "", "web-protected.sh")
@@ -1318,6 +1341,7 @@ func TestProtectedSaysSoWhenMainHasNoPackageJSON(t *testing.T) {
 // git ls-files failing alone, with git diff working, fails the rung (B-092). A pathspec git cannot parse
 // reaches only ls-files here: an unreadable index entry is not needed, the stub below fails that one command.
 func TestProtectedFailsWhenOnlyLsFilesFails(t *testing.T) {
+	t.Parallel()
 	dir := repo(t, protectedStart)
 	git(t, dir, "switch", "-q", "-c", "work")
 	real, err := exec.LookPath("git")
@@ -1374,6 +1398,7 @@ func todaysTemplate(t *testing.T, mark bool) string {
 // screen-model.md at its root, and passes, saying why, for any other. A task cannot switch it on or off: every web
 // leaf protects that file.
 func TestBoundariesApplyOnlyToALeafWhoseMainHoldsTheMark(t *testing.T) {
+	t.Parallel()
 	rung := boundariesImage(t, false)
 	conv := converterBin(t)
 	run := func(t *testing.T, rung, dir string, env ...string) (int, string, schema.CheckResult) {
@@ -1554,6 +1579,7 @@ func TestBoundariesApplyOnlyToALeafWhoseMainHoldsTheMark(t *testing.T) {
 // The build rung of the screens (RS-T07, spec §9.5): it builds the app, with the baked configs and the theme the
 // design makes, only when YGG_SCREENS lists a screen. With none listed it does nothing: not an install, not a build.
 func TestScreensBuildRunsOnlyForListedScreens(t *testing.T) {
+	t.Parallel()
 	files := map[string]string{"package.json": "{}", ".gitignore": "node_modules/\ndist/\n"}
 	run := func(t *testing.T, env ...string) (int, string, string) {
 		t.Helper()
@@ -1598,6 +1624,7 @@ func TestScreensBuildRunsOnlyForListedScreens(t *testing.T) {
 // The route listing and matching that web-a11y's probe uses is a library of its own (RS-T07), so the capture rung
 // can use it; the probe imports it and holds no copy.
 func TestTheRouteListIsALibraryThatTheA11yProbeImports(t *testing.T) {
+	t.Parallel()
 	node, err := exec.LookPath("node")
 	if err != nil {
 		t.Skip("no node")
@@ -1826,6 +1853,7 @@ func runScreens(t *testing.T, check, dir, bin string, views []screensView, env .
 }
 
 func TestScreensArePhotographedInBothModesBesideThePrototype(t *testing.T) {
+	t.Parallel()
 	check := a11yImage(t)
 	widths := []int{390, 820, 1280}
 	modes := []string{"light", "dark"}
@@ -1996,6 +2024,7 @@ func TestScreensArePhotographedInBothModesBesideThePrototype(t *testing.T) {
 // views it gives the mock a copy of the contract with no credentials, serves the build with the baked server, runs the
 // browser's side from the image, and turns each finding into a failure. A stand-in plays the browser's side here.
 func TestScreensRungEmptiesItsFolderAndTurnsFindingsIntoFailures(t *testing.T) {
+	t.Parallel()
 	needPython(t)
 	conv := converterBin(t)
 	node, err := exec.LookPath("node")

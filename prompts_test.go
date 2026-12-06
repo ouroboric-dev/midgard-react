@@ -36,6 +36,7 @@ func sensible(t *testing.T, names []string) {
 // The release (gallery-runtime T17): the implementer prompt and the web template's AGENTS.md name release.sh and
 // say to keep it working, as they do for run.sh.
 func TestPromptNamesTheRelease(t *testing.T) {
+	t.Parallel()
 	agents, err := os.ReadFile(filepath.Join("templates", "web", "AGENTS.md"))
 	if err != nil {
 		t.Fatal(err)
@@ -53,6 +54,7 @@ func TestPromptNamesTheRelease(t *testing.T) {
 // The store in a spec (gallery-runtime T18): the rung has no store, the acceptance run has the real one. The
 // implementer prompt and the web template's AGENTS.md say when a spec stubs it.
 func TestPromptSaysWhenToStubTheStore(t *testing.T) {
+	t.Parallel()
 	agents, err := os.ReadFile(filepath.Join("templates", "web", "AGENTS.md"))
 	if err != nil {
 		t.Fatal(err)
@@ -73,6 +75,7 @@ func TestPromptSaysWhenToStubTheStore(t *testing.T) {
 // The typed answer (typed-boundaries T27): the implementer hands its answer back through submit, or as one
 // ygg.implement/v1 document, and finds its task's contract in its input task.
 func TestPromptAsksForTheTypedAnswer(t *testing.T) {
+	t.Parallel()
 	flat := strings.Join(strings.Fields(prompt(t, "implementer.md")), " ")
 	for _, want := range []string{"`submit`", "ygg.implement/v1", "`blocked`", "only when the work cannot be done",
 		"Your task's contract is in your input `task`, under The contract: copy it exactly"} {
@@ -87,6 +90,7 @@ func TestPromptAsksForTheTypedAnswer(t *testing.T) {
 // built from its recipe in ui.md; the design is the owner's, so a missing recipe or screen goes back to a person and
 // is never made up or written into the design by the implementer (spec §7.1).
 func TestPromptNamesTheUIDesign(t *testing.T) {
+	t.Parallel()
 	flat := strings.Join(strings.Fields(prompt(t, "implementer.md")), " ")
 	for _, want := range []string{
 		"input `ui-design`",
@@ -118,6 +122,7 @@ func TestPromptNamesTheUIDesign(t *testing.T) {
 // and skips it when it does not, so a leaf made from an earlier template needs no change. What the prompt says of the
 // model's shape and its check is all in that one section.
 func TestPromptNamesTheScreenModelOnlyForALeafThatHasIt(t *testing.T) {
+	t.Parallel()
 	text := prompt(t, "implementer.md")
 	before, rest, ok := strings.Cut(text, "\n## The screen model\n")
 	if !ok {
@@ -151,6 +156,7 @@ func TestPromptNamesTheScreenModelOnlyForALeafThatHasIt(t *testing.T) {
 // Each screen at its address (RS-T08, spec §9.4): the implementer builds a screen of its task at the address that
 // ui.md gives it, since the capture rung photographs that address.
 func TestPromptSaysToBuildEachScreenAtItsAddress(t *testing.T) {
+	t.Parallel()
 	text := strings.Join(strings.Fields(prompt(t, "implementer.md")), " ")
 	for _, want := range []string{"at the address that `ui.md` gives", "photographs"} {
 		if !strings.Contains(text, want) {

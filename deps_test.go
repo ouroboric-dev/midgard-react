@@ -38,6 +38,7 @@ func depsLeaf(t *testing.T, deps string, pkgs map[string]string) string {
 }
 
 func TestDepsPassesACleanLeafAndRunsTheAuditsThePolicyNames(t *testing.T) {
+	t.Parallel()
 	dir := depsLeaf(t, `"dependencies":{"react":"19.3.0"},"devDependencies":{"vite":"~8.3.4","vitest":"5.0.3"}`,
 		map[string]string{"node_modules/react": "19.3.0", "node_modules/vite": "8.3.4", "node_modules/vitest": "5.0.3"})
 	bin := stubs(t, "osv-scanner")
@@ -57,6 +58,7 @@ func TestDepsPassesACleanLeafAndRunsTheAuditsThePolicyNames(t *testing.T) {
 }
 
 func TestDepsRefusesWhatIsNotPinnedToAMinorLineAndWhatIsBelowTheMinimum(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		name, deps string
 		pkgs       map[string]string
@@ -97,6 +99,7 @@ func TestDepsRefusesWhatIsNotPinnedToAMinorLineAndWhatIsBelowTheMinimum(t *testi
 }
 
 func TestDepsNeedsALockFileAndNeverReadsAPolicyOfTheLeaf(t *testing.T) {
+	t.Parallel()
 	dir := repo(t, map[string]string{"package.json": pkgJSON(`"dependencies":{"react":"^19.3.0"}`)})
 	bin := stubs(t, "osv-scanner")
 	webTools(t, bin, nil)
@@ -123,6 +126,7 @@ func TestDepsNeedsALockFileAndNeverReadsAPolicyOfTheLeaf(t *testing.T) {
 
 // A package.json of a leaf cannot make the checker run its code: the checker reads files and runs nothing of the leaf.
 func TestDepsCheckerRefusesAPolicyItDoesNotKnow(t *testing.T) {
+	t.Parallel()
 	dir := repo(t, map[string]string{"package.json": "{}", "package-lock.json": lock(t, nil)})
 	helper, err := filepath.Abs(filepath.Join("devcontainer", "checks", "lib", "webdeps.mjs"))
 	if err != nil {
@@ -150,6 +154,7 @@ func TestDepsCheckerRefusesAPolicyItDoesNotKnow(t *testing.T) {
 }
 
 func TestDepsPassesTheUnchangedTemplateWithTheRealNpm(t *testing.T) {
+	t.Parallel()
 	dir := realLeaf(t, nil)
 	bin := stubs(t, "osv-scanner") // OSV needs its database; the policy and npm's own audit are real
 	code, out := script(t, dir, bin, "web-deps.sh")
@@ -163,6 +168,7 @@ func TestDepsPassesTheUnchangedTemplateWithTheRealNpm(t *testing.T) {
 }
 
 func TestTheBakedDepsPolicyIsValidAndTheRungReadsItFromBesideItself(t *testing.T) {
+	t.Parallel()
 	b, err := os.ReadFile(filepath.Join("devcontainer", "checks", "config", "deps-policy.json"))
 	if err != nil {
 		t.Fatal(err)
@@ -193,6 +199,7 @@ func TestTheBakedDepsPolicyIsValidAndTheRungReadsItFromBesideItself(t *testing.T
 // checker cannot read in full is refused (fix round 1, three ways past a check that read only package-lock.json).
 
 func TestDepsReadsTheInstalledVersionNotOnlyTheLock(t *testing.T) {
+	t.Parallel()
 	// the lock says 8.3.4, but its tarball is the old one: npm ci installs vite 7.0.0
 	dir := depsLeaf(t, `"devDependencies":{"vite":"8.3.4"}`, map[string]string{"node_modules/vite": "8.3.4"})
 	bin := stubs(t, "osv-scanner")
@@ -208,6 +215,7 @@ func TestDepsReadsTheInstalledVersionNotOnlyTheLock(t *testing.T) {
 }
 
 func TestDepsRefusesALockFileTheCheckerCannotReadInFull(t *testing.T) {
+	t.Parallel()
 	v1 := `{"name":"t","lockfileVersion":1,"dependencies":{"vite":{"version":"7.0.0"}}}`
 	for name, c := range map[string]struct{ lock, want string }{
 		"lockfileVersion 1": {v1, "needs lockfileVersion 2 or 3"},
@@ -227,6 +235,7 @@ func TestDepsRefusesALockFileTheCheckerCannotReadInFull(t *testing.T) {
 }
 
 func TestDepsRefusesAShrinkwrap(t *testing.T) {
+	t.Parallel()
 	// npm ci reads npm-shrinkwrap.json in place of package-lock.json, and nothing protects it
 	dir := repo(t, map[string]string{".gitignore": "node_modules/\n", "package.json": pkgJSON(`"devDependencies":{"vite":"8.3.4"}`),
 		"package-lock.json": lock(t, map[string]string{"node_modules/vite": "8.3.4"}), "npm-shrinkwrap.json": lock(t, map[string]string{"node_modules/vite": "7.0.0"})})
@@ -239,6 +248,7 @@ func TestDepsRefusesAShrinkwrap(t *testing.T) {
 }
 
 func TestDepsFailsWhenTheAuditListCannotBeRead(t *testing.T) {
+	t.Parallel()
 	dir := depsLeaf(t, `"dependencies":{"react":"19.3.0"}`, map[string]string{"node_modules/react": "19.3.0"})
 	real, err := exec.LookPath("node")
 	if err != nil {
