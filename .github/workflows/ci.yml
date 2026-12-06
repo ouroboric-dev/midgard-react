@@ -12,9 +12,17 @@ on:
 permissions:
   contents: read
 jobs:
-  test:
+  # The tests run in three shards, in parallel: the names `go test -list` prints, sorted, are dealt out in turn, so
+  # every test is in exactly one shard and a new test needs no change here. The job "test" is the gate: the branch
+  # ruleset requires it, and it passes only when every shard and the lint job passed.
+  shards:
+    name: shard ${{ matrix.shard }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
     container:
       image: docker.io/library/node@sha256:efd0ab5780c2d9ab1f0f869571a00d5edb17793bff4cce4a2792e3eb0ffc7562
     env:
@@ -34,17 +42,53 @@ jobs:
         with:
           go-version: 1.26.9
           cache: false
-      - name: gofmt
-        run: test -z "$(gofmt -l .)" || { gofmt -l .; exit 1; }
-      - name: vet
-        run: go vet ./...
       - name: test
+        env:
+          SHARD: ${{ matrix.shard }}
         # As the image's non-root user `node`: the sandbox code refuses to run as root. su drops PATH, so it
         # is passed in; the Go install folder must be readable by node.
         run: |
           chmod -R a+rX "$(dirname "$(dirname "$(command -v go)")")"
           chown -R node:node "$GITHUB_WORKSPACE"
-          su node -c "PATH='$PATH' GOWORK=off GOTOOLCHAIN=local GOFLAGS=-mod=readonly YGG_REQUIRE_TEMPLATES=1 \
-            GOCACHE=/tmp/gocache GOMODCACHE=/tmp/gomodcache go test -race -v -timeout 25m ./..."
+          run() { su node -c "PATH='$PATH' GOWORK=off GOTOOLCHAIN=local GOFLAGS=-mod=readonly YGG_REQUIRE_TEMPLATES=1 \
+            GOCACHE=/tmp/gocache GOMODCACHE=/tmp/gomodcache $1"; }
+          deal="NR % 3 == n % 3 { printf \"%s%s\", sep, \$0; sep = \"|\" }"
+          names=$(run "go test -list '.*' ./..." | grep -E '^Test' | sort | awk -v n="$SHARD" "$deal")
+          [ -n "$names" ] || { echo "no tests in shard $SHARD"; exit 1; }
+          run "go test -race -v -timeout 25m -run '^($names)\$' ./..."
+  lint:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    container:
+      image: docker.io/library/node@sha256:efd0ab5780c2d9ab1f0f869571a00d5edb17793bff4cce4a2792e3eb0ffc7562
+    env:
+      GOWORK: "off"
+      GOTOOLCHAIN: local
+      GOFLAGS: -mod=readonly
+    steps:
+      - name: apt
+        run: apt-get update && apt-get install -y --no-install-recommends ca-certificates curl git
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e  # v7.0.0
+        with:
+          go-version: 1.26.9
+          cache: false
+      - name: gofmt
+        run: test -z "$(gofmt -l .)" || { gofmt -l .; exit 1; }
+      - name: vet
+        run: go vet ./...
       - name: govulncheck
         run: go run golang.org/x/vuln/cmd/govulncheck@v1.8.0 ./...
+  test:
+    needs: [shards, lint]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: every job passed
+        env:
+          SHARDS: ${{ needs.shards.result }}
+          LINT: ${{ needs.lint.result }}
+        run: '[ "$SHARDS" = success ] && [ "$LINT" = success ]'
