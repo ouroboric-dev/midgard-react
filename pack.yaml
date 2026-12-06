@@ -22,6 +22,9 @@ checks:
   fidelity: [/opt/ygg/checks/web-fidelity.sh]
   # axe-core on every route, light and dark (spec §9.5, UI checks).
   a11y: [/opt/ygg/checks/web-a11y.sh]
+  # The build the screen capture needs (RS-T08 puts it in the ladder before the capture): it builds only when the
+  # task lists a screen.
+  screens-build: [/opt/ygg/checks/web-screens-build.sh]
   accept: [/opt/ygg/checks/accept-e2e.sh]
 leaf:
   ui: true

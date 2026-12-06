@@ -11,9 +11,9 @@
 import console from "node:console";
 import fs from "node:fs";
 import { createRequire } from "node:module";
-import path from "node:path";
 import process from "node:process";
 import { URL } from "node:url";
+import { htmlFiles, keepRoutes, pattern, tidy } from "./routes.mjs";
 
 const [app, dist, findingsFile] = process.argv.slice(2);
 const baked = createRequire(new URL("../../a11y/package.json", import.meta.url));
@@ -39,31 +39,6 @@ try {
   cannot("no browser", e);
 }
 
-// Runs in the page before any of its scripts: it keeps the paths of every router the app makes.
-function keepRoutes() {
-  const keys = Object.keys;
-  const routers = [];
-  const paths = Object.create(null);
-  const read = (router) => {
-    for (const route of keys(router?.routesByPath ?? {})) paths[`${router.basepath ?? ""}/${route}`] = true;
-  };
-  let last;
-  Object.defineProperty(window, "__TSR_ROUTER__", {
-    get: () => last,
-    set: (router) => {
-      last = router;
-      routers[routers.length] = router;
-      read(router);
-    },
-  });
-  Object.defineProperty(window, "__yggRoutes", {
-    value: () => {
-      for (let i = 0; i < routers.length; i++) read(routers[i]);
-      return keys(paths);
-    },
-  });
-}
-
 // Runs in the isolated world, after axe-core's source: the mode is forced on the page as the theme reads it
 // (data-theme, beside the browser's own setting), and axe looks at the page once its fonts and transitions are done.
 async function look(mode) {
@@ -86,7 +61,6 @@ async function look(mode) {
   });
 }
 
-const tidy = (path) => path.replace(/\/{2,}/g, "/").replace(/(.)\/$/, "$1");
 // The page's own text goes into a finding: it stays on one line, and short.
 const oneLine = (text, most) => String(text).replace(/[\s\p{Cc}]+/gu, " ").trim().slice(0, most);
 
@@ -114,40 +88,6 @@ async function visit(page, mode) {
   } finally {
     await context.close();
   }
-}
-
-// pattern is a route with a parameter as a regular expression of the paths it matches, and the path to open when no
-// page links to it. A segment is $name, the splat $, or holds {$name} or the optional {-$name}.
-function pattern(route) {
-  const escape = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  let match = "";
-  const sample = [];
-  for (const segment of route.split("/").slice(1)) {
-    const braced = /^(.*)\{(-?)\$[^}]*\}(.*)$/.exec(segment);
-    if (segment === "$") {
-      match += "/.+";
-      sample.push("1");
-    } else if (segment.startsWith("$")) {
-      match += "/[^/]+";
-      sample.push("1");
-    } else if (braced) {
-      const [, before, optional, after] = braced;
-      const one = `/${escape(before)}[^/]+${escape(after)}`;
-      match += optional ? `(?:${one})?` : one;
-      if (!optional) sample.push(`${before}1${after}`);
-    } else {
-      match += `/${escape(segment)}`;
-      sample.push(segment);
-    }
-  }
-  return { match: new RegExp(`^${match || "/"}$`), sample: `/${sample.join("/")}` };
-}
-
-function htmlFiles(folder) {
-  return fs
-    .readdirSync(folder, { recursive: true })
-    .filter((name) => name.endsWith(".html") && name !== "index.html")
-    .map((name) => `/${name.split(path.sep).map(encodeURIComponent).join("/")}`);
 }
 
 const findings = [];
