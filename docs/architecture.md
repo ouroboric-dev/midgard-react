@@ -127,6 +127,10 @@ change proposal `2026-10-17-realm-leaf-naming`).
   template's version, with its lock file), found from the checker's folder; it runs nothing of the leaf and reads no
   setting of it (of a `package.json` only the name, to refuse that import), so the alias `@/` and the lists are in the
   checker. What it cannot follow to a file or a package is a finding.
+  The web template holds a copy, `.github/screen-model/check.mjs`, the same bytes, and the job `test` of its CI runs
+  it after the install, where it finds the TypeScript of the leaf's own packages
+  (`TestTheProductsCIRunsTheBoundaryCheck`; the copy is MIT by `REUSE.toml`'s path rules). Every rung refuses a task's
+  change under `.github/`. A product keeps the checker it was created with.
 - The UI checks (spec §9.5): `web-tokens.sh` (the check `tokens`, first in the ladder) installs nothing and runs
   nothing of the leaf; its reader is `devcontainer/checks/lib/tokens.mjs` (Node's standard library). Design copy:
   the sha256 of `design/`, computed as Odin computes it, must be the one Odin gives in `YGG_DESIGN_SHA256` from the

@@ -108,6 +108,7 @@ var ciLines = []struct {
 	{[]string{"jobs", "test"}, "timeout-minutes: 15"},
 	{[]string{"jobs", "test", "steps", "with"}, "persist-credentials: false"},
 	{[]string{"jobs", "test", "steps"}, "run: npm ci --ignore-scripts --no-audit --no-fund"},
+	{[]string{"jobs", "test", "steps"}, "run: node .github/screen-model/check.mjs"},
 	{[]string{"jobs", "test", "steps"}, "run: npm run lint"},
 	{[]string{"jobs", "test", "steps"}, "run: npm run typecheck"},
 	{[]string{"jobs", "test", "steps"}, "run: npm test"},

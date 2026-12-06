@@ -104,6 +104,9 @@ The factory's check `boundaries` reads the app's source and refuses what the sec
 out" refuse, and a screen type that holds anything but types. A finding names the file, the line and the rule
 (`screen-model/<rule>`). It runs nothing of the app, reads none of its settings, and no comment silences it.
 
+The app's own CI runs it too, after the install, from the copy in `.github/screen-model/`: the checker that the app
+was created with, on the app's own TypeScript. To run it here: `node .github/screen-model/check.mjs`.
+
 ## For reviewers
 
 The check cannot show these. Check the change against them; a break is a finding of severity major.
