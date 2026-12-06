@@ -62,6 +62,20 @@ Then build:
   change of the design goes back through the UI gate, which only a person decides.
 - The copy in .ygg-inputs/ is removed after your session. Import nothing from it and link to nothing in it.
 
+## The screen model
+
+This section is only for a leaf that holds `screen-model.md` at its root. If yours does not, skip it and follow the
+shape the leaf has.
+
+If it does, read `screen-model.md` before you write code, and follow it: it binds you as `AGENTS.md` does. Each
+screen has a screen type, a hook that calls the API and a view that draws, together in `src/screens/<screen>/`
+(`<screen>` is the screen's id in the UI design, where there is one), and a route only joins them. A task that needs a
+package a view or a component may not import: answer `blocked`. A rule the app needs that the API does not answer:
+name it in your summary.
+
+Before you stop, run `/opt/ygg/checks/web-boundaries.sh` in the leaf's top folder and fix every finding. The factory
+runs the same check on your work.
+
 ## Starting the leaf
 
 `run.sh` starts this leaf: with `PORT` set it builds the bundle and serves it on that port, and it installs

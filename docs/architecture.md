@@ -37,7 +37,8 @@ change proposal `2026-10-17-realm-leaf-naming`).
   Voluspa's. For the user interface (spec §9.4) it points the implementer at its input `ui-design`: `ui.md` and
   the screens' prototypes, which Odin writes into the leaf's `.ygg-inputs/ui-design/` for the session, and the
   design input's reference in `design/`. A screen or a component the design lacks is answered `blocked`: only the
-  UI gate changes the design.
+  UI gate changes the design. In a leaf that holds `screen-model.md`, it says to follow that file and to run
+  `web-boundaries.sh` before stopping; in any other leaf that section is skipped.
 - `devcontainer/Containerfile` and `devcontainer/checks/`: the stack and the ladder's scripts. `web-static`,
   `web-unit`, `web-tdd` (new tests fail on the commit the task started from), `web-contract`, `web-deps` (the
   dependency policy of `config/deps-policy.json`: pinned minor lines, minimum patched versions, then the

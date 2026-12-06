@@ -3,6 +3,7 @@ package midgard
 import (
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 )
@@ -110,5 +111,39 @@ func TestPromptNamesTheUIDesign(t *testing.T) {
 		if _, err := os.Stat(filepath.Join("templates", "web", "src", "routes", file)); err != nil {
 			t.Errorf("the prompt names a file the template lacks: %v", err)
 		}
+	}
+}
+
+// The screen model (SM-T04, spec §9.4): the implementer reads screen-model.md and follows it when the leaf holds it,
+// and skips it when it does not, so a leaf made from an earlier template needs no change. What the prompt says of the
+// model's shape and its check is all in that one section.
+func TestPromptNamesTheScreenModelOnlyForALeafThatHasIt(t *testing.T) {
+	text := prompt(t, "implementer.md")
+	before, rest, ok := strings.Cut(text, "\n## The screen model\n")
+	if !ok {
+		t.Fatal(`prompts/implementer.md has no section "## The screen model"`)
+	}
+	section, after, _ := strings.Cut(rest, "\n## ")
+	flat := strings.Join(strings.Fields(section), " ")
+	// The condition comes first.
+	if !strings.HasPrefix(flat, "This section is only for a leaf that holds `screen-model.md` at its root. If yours does not, skip it") {
+		t.Errorf("the section does not open with its condition:\n%s", section)
+	}
+	for _, want := range []string{
+		"read `screen-model.md` before you write code, and follow it",
+		"screen type", "hook", "view", "`src/screens/<screen>/`", "a route only joins them",
+		"`/opt/ygg/checks/web-boundaries.sh`", "in the leaf's top folder", "fix every finding", "answer `blocked`",
+	} {
+		if !strings.Contains(flat, want) {
+			t.Errorf("the section does not say %q", want)
+		}
+	}
+	outside := regexp.MustCompile(`src/screens|src/data|screen type|\bhooks?\b|web-boundaries`)
+	if found := outside.FindString(before + "\n" + after); found != "" {
+		t.Errorf("the prompt speaks of %q outside the section, where a leaf without screen-model.md reads it too", found)
+	}
+	// The command the section names is the rung's script, where the image holds the checks.
+	if _, err := os.Stat(filepath.Join("devcontainer", "checks", "web-boundaries.sh")); err != nil {
+		t.Errorf("the prompt names a script the realm lacks: %v", err)
 	}
 }
