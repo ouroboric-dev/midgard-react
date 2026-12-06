@@ -113,7 +113,8 @@ change proposal `2026-10-17-realm-leaf-naming`).
   links the file, in every web leaf. The rung installs nothing, runs nothing of the leaf and creates nothing in it:
   it runs the checker below from the image, where `devcontainer/screen-model/` is copied to `/opt/ygg/screen-model`
   (root's, installed as its lock file says, with package scripts off), and makes its typed result from the checker's
-  `--json` report. The web template holds no `screen-model.md` yet, so no new leaf is checked until it does.
+  `--json` report. The web template holds the
+  mark, so a new leaf is checked; a leaf made from an earlier template has none and needs no change.
 - The screen model's checker, `devcontainer/screen-model/check.mjs` (spec §9.4, §9.5): run in a leaf's top folder,
   it places every script of `src/` in a zone by its path (screen type, hook, view, component, `lib`, API client, schema, `data`, wiring, test) and judges each import, in every
   written form, against the zones' import table and the presentation list of packages; a screen type holds only
@@ -152,7 +153,12 @@ change proposal `2026-10-17-realm-leaf-naming`).
   that `/styleguide` looks as the reference does: that the product's screens use those components is for the token
   check and the reviewers.
 - `templates/web/`: the leaf a new web app starts from: Vite, React, TypeScript, Tailwind, TanStack Router
-  and Query, a typed client for the contract, a tested component and a Playwright spec. It also holds the
+  and Query, a typed client for the contract, the base components and a Playwright spec. It has the screen model's
+  shape (spec §9.4): an example screen, `src/screens/home/` (screen type, hook, view, a test of each of the last two),
+  which `src/routes/index.tsx` only joins, and at its root `screen-model.md`, the rules for people and agents with a
+  section "For reviewers", the same bytes as its source `devcontainer/screen-model/screen-model.md`
+  (`TestTheTemplateAsScaffoldedKeepsTheScreenModel`; `REUSE.toml`'s path rules make the source AGPL and the template's
+  copy MIT, as for `theme.mjs`). It also holds the
   leaf run contract's `run.sh` (change proposal `2026-10-21-leaf-run-contract`): with `PORT` set it builds the
   bundle with `npm run build` and serves it with `serve.mjs` (Node's standard library) on `$HOST:$PORT` (`HOST`
   defaults to `127.0.0.1`; the product start sets `0.0.0.0` and port 3000). `serve.mjs` answers the bundle with an

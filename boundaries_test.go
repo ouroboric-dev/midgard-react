@@ -738,16 +738,11 @@ func TestNoCommentOrConfigOfTheLeafTurnsTheBoundariesOff(t *testing.T) {
 		"package.json":       `{"name":"web"}`,
 	})
 
-	// The template as it is: nothing in it is a finding but the component that the example screen replaces (SM-T04).
+	// The template as it is: nothing in it is a finding.
 	t.Run("the template", func(t *testing.T) {
 		t.Parallel()
 		code, out := checkBoundariesIn(t, check, copyTemplate(t, "web"))
-		for _, finding := range boundaryFinding.FindAllString(out, -1) {
-			if !strings.HasPrefix(finding, "src/components/health-badge.tsx:") {
-				t.Errorf("a finding in the template: %s", finding)
-			}
-		}
-		if code > 1 || !strings.Contains(out, "screen model: ") {
+		if code != 0 || len(boundaryFinding.FindAllString(out, -1)) != 0 || !strings.Contains(out, "screen model: ok") {
 			t.Errorf("exit %d\n%s", code, out)
 		}
 	})

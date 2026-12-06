@@ -30,8 +30,11 @@ This file only adds rules for this leaf. Read `docs/` for the design; this file 
   `npm run gen:api`; `src/api/schema.d.ts` is generated and committed, never edited by hand. The
   copy may lag behind the API; the acceptance run fails if the API takes away or changes what the copy
   promises.
-- **Call the API through `src/lib/api.ts`.** The client is typed by the contract. Never write `fetch`
-  against a URL by hand, and never put a server address in the code: the browser calls `/api`.
+- **Keep to the screen model, `screen-model.md`.** It binds every change: each screen's type, hook and view, what
+  each may import, and what a view never does.
+- **Call the API through `src/lib/api.ts`,** from a screen's hook or from `src/data`. The client is typed by the
+  contract. Never write `fetch` against a URL by hand, and never put a server address in the code: the browser calls
+  `/api`.
 - **Photo bytes never pass through the API.** Uploads and downloads use presigned URLs the API hands out.
   Thumbnails are made in the browser. Large downloads stream to disk.
 - Handle every state a user can see: loading, empty, error, and the result. Forms validate before they
@@ -47,14 +50,17 @@ This file only adds rules for this leaf. Read `docs/` for the design; this file 
 
 ## Layout
 
-- `src/main.tsx`, `src/router.tsx`: the app and its routes. A page is a component in `src/routes`.
-- `src/components`: shared components; `src/components/ui` are the base ones (shadcn/ui style): `Button`, `Link`,
+- `src/main.tsx`, `src/router.tsx`: the app and its routes. A file in `src/routes` only joins a screen's hook and view.
+- `src/screens/<screen>/`: one screen: `screen.ts` (what it shows and can do, types only), `hook.ts` (calls the API),
+  `view.tsx` (draws it) and their tests. `src/screens/home/` is the example.
+- `src/data`: adapter code that screens share (the session, query keys, common API errors).
+- `src/components`: shared components, which never call the API; `src/components/ui` are the base ones (shadcn/ui style): `Button`, `Link`,
   `Field`, `Card`, `Message`, `Navigation`, `Image`, `Icon`. Their looks are the recipes of the design system
   (`recipes.css`), in the variant the design input names (`src/lib/design.ts`, which also gives the logo). Use them
   and pass no `variant` unless the screen needs another one; a secondary button is `outlined`.
 - `src/routes/styleguide.tsx` (`/styleguide`): every component in every variant and state. Add each component of the
   product's own there. No page of the product links to it.
-- `src/lib`: `api.ts` (the typed client) and helpers.
+- `src/lib`: `api.ts` (the typed client) and shared pure code.
 - `design/`: the company's design input (tokens, fonts, logo, reference), written by the factory. Read it; never
   change it. `theme.mjs` makes `src/theme.css` from it (`npm run dev` and `build` run it; the file is not
   committed). Use the theme's names, not literal values: shadcn/ui colours (`bg-primary`, `text-muted-foreground`),

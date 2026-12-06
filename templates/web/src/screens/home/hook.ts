@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/api";
+import type { HomeScreen } from "./screen";
 
 /** What /healthz says, as a short sentence. */
 async function readHealth(): Promise<string> {
@@ -10,8 +11,11 @@ async function readHealth(): Promise<string> {
   throw new Error(`unexpected answer ${response.status}`);
 }
 
-export function HealthBadge() {
+/** The home screen, from the API's health. */
+export function useHome(): HomeScreen {
   const health = useQuery({ queryKey: ["health"], queryFn: readHealth, refetchInterval: 30_000 });
-  const text = health.isPending ? "checking" : health.isError ? "not reachable" : health.data;
-  return <p className="text-small text-muted-foreground">API: {text}</p>;
+  const retry = () => void health.refetch();
+  if (health.isPending) return { state: "loading", retry };
+  if (health.isError) return { state: "unreachable", retry };
+  return { state: "ready", api: health.data, retry };
 }
