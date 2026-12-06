@@ -25,6 +25,9 @@ the test that proves it.
   task needs a route the contract lacks, stop and say so in your summary: do not invent one.
 - **Every state.** A screen shows loading, empty, error and success. A form checks its input before it sends
   and shows what the server answers. Nothing breaks on a slow or failed request.
+- **Guards.** The guard of a screen asks the API (for example `GET /me`) and never reads a token from the
+  browser to decide whether to show the screen; the token goes in a request header, so the mock's success answer
+  shows the screen, and a private link carries its secret in the address and the API checks it.
 - **Accessible.** Real buttons and links, labels on inputs, text alternatives, a visible focus, keyboard use.
 - **Photo bytes never pass through the API.** Uploads and downloads go to the presigned URLs the API hands out.
 - **Secrets.** Write none into code, tests, logs or docs. A test uses made-up values.
