@@ -1,6 +1,7 @@
 package midgard
 
 import (
+	"bytes"
 	"encoding/json"
 	"os"
 	"os/exec"
@@ -192,5 +193,49 @@ func TestTheTemplateAsScaffoldedKeepsTheScreenModel(t *testing.T) {
 	git(t, dir, "switch", "-q", "-c", "work")
 	if code, out := runScript(t, rung, dir, "", "YGG_CHECK_RESULT="); code != 0 || !strings.Contains(out, "screen model: ok") {
 		t.Errorf("the rung boundaries on the template as scaffolded: exit %d\n%s", code, out)
+	}
+}
+
+// The product's own CI runs the boundary check (spec §9.4): the template holds the checker, the same bytes as its
+// source, and the job test runs it after the install, where it parses with the leaf's own TypeScript (in the work
+// image it finds the one beside it: boundariesImage). The template as scaffolded passes it and its own lint; a view
+// that calls fetch fails it with the file and the line.
+func TestTheProductsCIRunsTheBoundaryCheck(t *testing.T) {
+	const copied, run = ".github/screen-model/check.mjs", "node .github/screen-model/check.mjs"
+	dir := copyTemplate(t, "web")
+	source, err := os.ReadFile(filepath.Join("devcontainer", "screen-model", "check.mjs"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if b, err := os.ReadFile(filepath.Join(dir, copied)); err != nil {
+		t.Fatalf("the template lacks the checker: %v", err)
+	} else if !bytes.Equal(b, source) {
+		t.Errorf("templates/web/%s differs from devcontainer/screen-model/check.mjs; copy the source over it", copied)
+	}
+	wf, err := os.ReadFile(filepath.Join(dir, ".github", "workflows", "ci.yml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	steps := children(string(wf), "jobs", "test", "steps")
+	install, check := slices.Index(steps, "run: npm ci --ignore-scripts --no-audit --no-fund"), slices.Index(steps, "run: "+run)
+	if install < 0 || check < install {
+		t.Errorf("the job test does not run %q after the install; its steps:\n%s", run, strings.Join(steps, "\n"))
+	}
+	command := strings.Fields(run)
+	// The parser is the leaf's: before the install there is none to find.
+	needNode(t)
+	if out, err := inDir(t, dir, command[0], command[1:]...); err == nil || !strings.Contains(out, "Cannot find package 'typescript'") {
+		t.Errorf("before the install: %v, want no typescript to be found\n%s", err, out)
+	}
+	needPackages(t, dir)
+	if out, err := inDir(t, dir, command[0], command[1:]...); err != nil || !strings.Contains(out, "screen model: ok") {
+		t.Errorf("%s on the template as scaffolded: %v\n%s", run, err, out)
+	}
+	if out, err := inDir(t, dir, "npm", "run", "lint"); err != nil {
+		t.Errorf("npm run lint: %v\n%s", err, out)
+	}
+	put(t, dir, map[string]string{"src/screens/home/view.tsx": "export const HomeView = () => <p />;\nexport const load = () => fetch(\"x\");\n"})
+	if out, err := inDir(t, dir, command[0], command[1:]...); err == nil || !strings.Contains(out, "src/screens/home/view.tsx:2: screen-model/global: ") {
+		t.Errorf("a view that calls fetch: %v, want the finding at src/screens/home/view.tsx:2\n%s", err, out)
 	}
 }
