@@ -194,8 +194,8 @@ func TestAcceptanceComparesTheStyleguideBeforeTheLeafsSpecs(t *testing.T) {
 	}
 }
 
-// fidelityRun runs web-fidelity.sh, with its real tools and a real browser, on a scaffolded leaf. The image has
-// Playwright installed globally; here it is the leaf's own. Without a browser the test skips, as the other browser
+// fidelityRun runs web-fidelity.sh, with its real tools and a real browser, on a scaffolded leaf. The image has its
+// browser library beside the checks; here it is the leaf's own. Without a browser the test skips, as the other browser
 // tests do.
 func fidelityRun(t *testing.T, dir string, env ...string) (int, string) {
 	t.Helper()
@@ -458,4 +458,20 @@ export const kept: string = "error";`)
 			}
 		}
 	})
+}
+
+// In the image the factory's copy of node comes first on PATH, with no packages beside it: the check takes its browser
+// library from the a11y project baked beside the checks, as the accessibility check does. No YGG_PLAYWRIGHT here.
+func TestFidelityFindsItsBrowserAsTheImageBakesIt(t *testing.T) {
+	t.Setenv("YGG_PLAYWRIGHT", "")
+	check := filepath.Join(filepath.Dir(a11yImage(t)), "web-fidelity.sh")
+	dir := scaffolded(t, designInputs[0])
+	code, out := runScript(t, check, dir, "")
+	if strings.Contains(out, "Cannot find module") {
+		t.Fatalf("exit %d: the check does not find the baked library\n%.3000s", code, out)
+	}
+	needBrowser(t, code, out)
+	if code != 0 || !strings.Contains(out, "no difference") {
+		t.Errorf("exit %d\n%.6000s", code, out)
+	}
 }

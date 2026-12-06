@@ -12,8 +12,8 @@
 // - the browser reads the styles in a world of its own, where the product's scripts have replaced nothing;
 // - the reference page is only drawn: no script of it runs and it loads nothing;
 // - the product is served from dist/ by this script, and asks no other server for anything.
-// The browser is the one the stack installs (Playwright, baked beside these scripts), not a package of the leaf.
-// YGG_PLAYWRIGHT names another copy of it, for the realm's own tests.
+// The browser is the stack's, driven by the Playwright library of the a11y project baked beside these scripts, not
+// by a package of the leaf. YGG_PLAYWRIGHT names another copy of it, for the realm's own tests.
 import console from "node:console";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
@@ -417,10 +417,12 @@ async function main(leaf, out, before) {
     return finish(0);
   }
 
-  const at = process.env.YGG_PLAYWRIGHT || path.resolve(path.dirname(process.execPath), "..", "lib", "node_modules", "playwright");
+  // The library of the image's browser, from the a11y project baked beside the checks. Not from beside node: in a run
+  // the factory's own copy of node comes first on PATH, with no packages.
+  const baked = createRequire(new URL("../../a11y/package.json", import.meta.url));
   let browser;
   try {
-    browser = await createRequire(import.meta.url)(at).chromium.launch();
+    browser = await baked(process.env.YGG_PLAYWRIGHT || "playwright-core").chromium.launch();
   } catch (e) {
     console.error(`fidelity: no browser: ${e}`);
     return 3;

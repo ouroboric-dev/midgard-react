@@ -141,8 +141,8 @@ change proposal `2026-10-17-realm-leaf-naming`).
   `src/theme.css`, while the leaf has `theme.mjs`), `index.html`, the sheets, pages and scripts of `public/`, and any
   file of the leaf those import. No file or comment of the leaf configures or silences it. It reads text: a value
   put together at run time, and numbers that are none of these (widths, border widths, offsets), it does not find.
-- The fidelity check (spec §9.5, merge gate): `lib/fidelity.mjs` has the stack's headless browser (the globally
-  installed Playwright and its Chromium, not a package of the leaf) draw the built `/styleguide` and the design
+- The fidelity check (spec §9.5, merge gate): `lib/fidelity.mjs` has the stack's headless browser (its Chromium,
+  with the library of `devcontainer/a11y/` baked at `/opt/ygg/a11y`, not a package of the leaf) draw the built `/styleguide` and the design
   input's `reference/playground.html`, in light and dark at 390, 820 and 1280 pixels, and compare the computed
   styles of every base component, variant and state, and the size of the icons and logo. Each `data-state` specimen
   is compared with the reference put in that state, and so is the default specimen the browser itself puts in it.
