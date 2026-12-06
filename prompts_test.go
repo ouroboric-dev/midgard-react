@@ -147,3 +147,14 @@ func TestPromptNamesTheScreenModelOnlyForALeafThatHasIt(t *testing.T) {
 		t.Errorf("the prompt names a script the realm lacks: %v", err)
 	}
 }
+
+// Each screen at its address (RS-T08, spec §9.4): the implementer builds a screen of its task at the address that
+// ui.md gives it, since the capture rung photographs that address.
+func TestPromptSaysToBuildEachScreenAtItsAddress(t *testing.T) {
+	text := strings.Join(strings.Fields(prompt(t, "implementer.md")), " ")
+	for _, want := range []string{"at the address that `ui.md` gives", "photographs"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("the implementer prompt lacks %q", want)
+		}
+	}
+}

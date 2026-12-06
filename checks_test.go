@@ -2,7 +2,14 @@ package midgard
 
 import (
 	"bytes"
+	"encoding/json"
+	"fmt"
+	"image"
+	"image/color"
+	"image/png"
 	"maps"
+	"net"
+	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -10,7 +17,9 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/ouroboric-dev/gungnir/schema"
 )
@@ -78,7 +87,8 @@ func runScript(t *testing.T, abs, dir, bin string, env ...string) (int, string) 
 	t.Helper()
 	cmd := exec.Command("bash", abs)
 	cmd.Dir = dir
-	cmd.Env = append(os.Environ(), "GOWORK=off", "GOFLAGS=-mod=mod", "GIT_CONFIG_GLOBAL=/dev/null", "GIT_CONFIG_NOSYSTEM=1")
+	// The capture rung writes to a folder of its own in each run, never to the shared /tmp/ygg-captures of the machine.
+	cmd.Env = append(os.Environ(), "GOWORK=off", "GOFLAGS=-mod=mod", "GIT_CONFIG_GLOBAL=/dev/null", "GIT_CONFIG_NOSYSTEM=1", "YGG_CAPTURES="+filepath.Join(t.TempDir(), "ygg-captures"))
 	if bin != "" {
 		cmd.Env = append(cmd.Env, "PATH="+bin+":"+os.Getenv("PATH"))
 	}
@@ -834,9 +844,10 @@ const refusal = "this task changes files the checks rely on"
 
 // wentOn says that a rung passed its protected step and carried on: it installed (npm ci), or for web-deps
 // printed the policy header that comes before its install, or for web-tokens and web-boundaries, which install
-// nothing, the header of their own first step.
+// nothing, the header of their own first step, and for the screens' two rungs, which with no screen listed say so.
 func wentOn(out string, bin string) bool {
-	return strings.Contains(calls(bin), "npm ci") || strings.Contains(out, "== dependency policy") || strings.Contains(out, "== design copy and token use") || strings.Contains(out, "== screen boundaries")
+	return strings.Contains(calls(bin), "npm ci") || strings.Contains(out, "== dependency policy") || strings.Contains(out, "== design copy and token use") || strings.Contains(out, "== screen boundaries") ||
+		strings.Contains(out, "no screen in this task")
 }
 
 // webProtected are the names the web realm adds to the shared list (protected-common).
@@ -1612,4 +1623,500 @@ console.log(ok ? "ok" : "bad");`
 	if !strings.Contains(string(probe), `from "./routes.mjs"`) || strings.Contains(string(probe), "function pattern(") || strings.Contains(string(probe), "function keepRoutes(") {
 		t.Error("a11y.mjs does not take the route list from routes.mjs")
 	}
+}
+
+// The capture rung (RS-T08, spec §9.5, "Screens, capture"): the real browser photographs each view the task lists, in
+// light and dark at 390, 820 and 1280 pixels, beside the view's prototype. The app under test is a build (dist/) that
+// the test writes by hand, a small page with a router of the kind the realm's apps make; the mock of the API is a
+// stand-in for Prism that answers as Prism does for a contract with a security scheme and for a Prefer header.
+
+// screensMock stands in for Prism: it logs each request with its Prefer header to calls.log and answers the status
+// that header asks for, 200 otherwise, and 401 to everything when the contract it was given still has a security
+// requirement, as Prism does to a request with no credentials.
+const screensMock = `import sys
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+a = sys.argv[1:]
+port = int(a[a.index("--port") + 1])
+secured = any(l.strip().startswith("security:") for l in open(a[-1]))
+log = sys.argv[0].rsplit("/", 1)[0] + "/calls.log"
+class H(BaseHTTPRequestHandler):
+    def any(self):
+        prefer = self.headers.get("Prefer", "")
+        code = 401 if secured else (int(prefer.split("code=")[1].split(",")[0]) if "code=" in prefer else 200)
+        open(log, "a").write("mock %s %s prefer=%s -> %d\n" % (self.command, self.path, prefer, code))
+        self.send_response(code)
+        self.send_header("content-type", "application/json")
+        self.send_header("content-length", "2")
+        self.end_headers()
+        self.wfile.write(b"{}")
+    do_GET = do_POST = do_PUT = do_DELETE = any
+    def log_message(self, *args):
+        pass
+ThreadingHTTPServer(("127.0.0.1", port), H).serve_forever()
+`
+
+const screensContract = `openapi: 3.1.0
+info: {title: Example Studio, version: "1"}
+security:
+  - bearer: []
+paths:
+  /galleries:
+    get:
+      security:
+        - key: []
+      responses:
+        "200": {description: ok}
+  /galleries/{id}:
+    get:
+      responses:
+        "200": {description: ok}
+        "410": {description: gone}
+components:
+  securitySchemes:
+    bearer: {type: http, scheme: bearer}
+    key: {type: apiKey, in: header, name: X-Key}
+`
+
+// screensApp is the build the test serves: one page that makes its own router (as TanStack Router does, on
+// window.__TSR_ROUTER__) and draws by the path it was opened at. A block is green when the API answered 200, orange for
+// 410 and red otherwise; the page is white, or black in the dark.
+func screensApp(leak int) string {
+	return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Example Studio</title>
+<style>
+html{background:#fff}
+[data-theme=dark]{background:#000}
+@media (prefers-color-scheme: dark){html{background:#000}}
+body{margin:0;min-height:500px}
+.s{float:left;width:100px;height:100px;background:#888}
+.i{float:left;width:50px;height:50px;display:block}
+</style></head><body><main id="m"></main><script>
+window.__TSR_ROUTER__ = { basepath: "", routesByPath: { "/": {}, "/galleries/$id": {}, "/old": {}, "/new": {}, "/tall": {}, "/leak": {}, "/hang": {}, "/boom": {} } };
+const p = location.pathname, m = document.getElementById("m");
+const colour = (s) => (s === 200 ? "#0a0" : s === 410 ? "#f80" : "#e00");
+function block(url, id) {
+  const d = document.createElement("div");
+  d.className = "s"; d.id = id; m.appendChild(d);
+  fetch(url).then((r) => { d.style.background = colour(r.status); }).catch(() => { d.style.background = "#e00"; });
+}
+if (p === "/") { block("/api/galleries", "a"); block("/api/galleries/sample", "b"); }
+else if (p === "/old") location.replace("/new");
+else if (p === "/tall") document.body.style.height = "3000px";
+else if (p === "/boom") setTimeout(() => { throw new Error("boom"); }, 50);
+else if (p === "/leak") {
+  const L = "http://127.0.0.1:` + strconv.Itoa(leak) + `";
+  fetch(L + "/fetch", { mode: "no-cors" }).catch(() => {});
+  try { new WebSocket("ws://127.0.0.1:` + strconv.Itoa(leak) + `/ws"); } catch (e) {}
+  for (const src of ["/logo.png", "/missing.png", L + "/img.png"]) { const i = new Image(); i.className = "i"; i.src = src; m.appendChild(i); }
+  const s = document.createElement("script"); s.src = L + "/x.js"; document.head.appendChild(s);
+  const f = document.createElement("iframe"); f.src = L + "/frame"; document.body.appendChild(f);
+}
+else if (p === "/hang") { while (true) {} }
+</script></body></html>
+`
+}
+
+const screensPrototype = `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Example Studio</title>
+<style>body{margin:0;min-height:300px}.p{width:100px;height:100px;background:#00f}</style></head>
+<body><div class="p"></div><script>document.querySelector(".p").style.background = "#f00"</script></body></html>
+`
+
+type screensView struct {
+	ID        string         `json:"id"`
+	State     string         `json:"state,omitempty"`
+	Address   string         `json:"address"`
+	Answer    map[string]any `json:"answer,omitempty"`
+	Prototype string         `json:"prototype"`
+}
+
+// screensLeaf is a leaf with a build, a contract that has a security scheme and the prototype pages Odin would
+// write; and the stand-in for Prism and the listener that no request of the page may reach.
+func screensLeaf(t *testing.T, leak int) (dir, bin string) {
+	t.Helper()
+	needPython(t)
+	red := image.NewNRGBA(image.Rect(0, 0, 4, 4))
+	for i := range red.Pix {
+		red.Pix[i] = []uint8{255, 0, 0, 255}[i%4]
+	}
+	var logo bytes.Buffer
+	if err := png.Encode(&logo, red); err != nil {
+		t.Fatal(err)
+	}
+	dir = repo(t, map[string]string{"package.json": "{}", ".gitignore": "node_modules/\ndist/\n.ygg-inputs/\n",
+		"contracts/api.openapi.yaml": screensContract})
+	put(t, dir, map[string]string{"dist/index.html": screensApp(leak), "dist/logo.png": logo.String(),
+		".ygg-inputs/ui-design/ui/home.html": screensPrototype})
+	bin = t.TempDir()
+	put(t, bin, map[string]string{"mock.py": screensMock})
+	stub(t, bin, "prism", "echo \"prism $*\" >> \"$(dirname \"$0\")/calls.log\"\nexec python3 \"$(dirname \"$0\")/mock.py\" \"$@\"\n")
+	return dir, bin
+}
+
+// listener counts every request that reaches it, of any kind.
+func listener(t *testing.T) (port int, hits *atomic.Int32) {
+	t.Helper()
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	hits = new(atomic.Int32)
+	srv := &http.Server{Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { hits.Add(1) })}
+	go func() { _ = srv.Serve(ln) }()
+	t.Cleanup(func() { _ = srv.Close() })
+	return ln.Addr().(*net.TCPAddr).Port, hits
+}
+
+func screensName(id, state, mode string, width int, side string) string {
+	if state == "" {
+		state = "_"
+	}
+	return fmt.Sprintf("%s.%s.%s.%d.%s.png", id, state, mode, width, side)
+}
+
+func readPicture(t *testing.T, folder, name string) image.Image {
+	t.Helper()
+	f, err := os.Open(filepath.Join(folder, name))
+	if err != nil {
+		t.Fatalf("the rung wrote no %s: %v", name, err)
+	}
+	defer f.Close()
+	img, err := png.Decode(f)
+	if err != nil {
+		t.Fatalf("%s is no PNG: %v", name, err)
+	}
+	return img
+}
+
+func pixel(img image.Image, x, y int) [3]uint8 {
+	c := color.NRGBAModel.Convert(img.At(x, y)).(color.NRGBA)
+	return [3]uint8{c.R, c.G, c.B}
+}
+
+// runScreens runs web-screens.sh from the image layout, in dir, with the views and the real browser. With no
+// browser the test skips (YGG_REQUIRE_BROWSER makes that a failure).
+func runScreens(t *testing.T, check, dir, bin string, views []screensView, env ...string) (code int, out, captures string, r schema.CheckResult) {
+	t.Helper()
+	conv := converterBin(t)
+	listed, err := json.Marshal(views)
+	if err != nil {
+		t.Fatal(err)
+	}
+	captures = filepath.Join(t.TempDir(), "ygg-captures")
+	result := filepath.Join(t.TempDir(), "result.json")
+	env = append([]string{"YGG_SCREENS=" + string(listed), "YGG_CAPTURES=" + captures, "YGG_MOCK_PORT=" + strconv.Itoa(freePort(t)), "YGG_APP_PORT=" + strconv.Itoa(freePort(t)),
+		"YGG_E2E_WAIT=20", "YGG_CHECK_RESULT=" + result, "PATH=" + conv + ":" + bin + ":" + os.Getenv("PATH")}, env...)
+	code, out = runScript(t, filepath.Join(filepath.Dir(check), "web-screens.sh"), dir, bin, env...)
+	if strings.Contains(out, "screens: no browser") && os.Getenv("YGG_REQUIRE_BROWSER") == "" {
+		t.Skipf("no browser for the check's Playwright (set YGG_REQUIRE_BROWSER to fail instead):\n%.1500s", out)
+	}
+	if st := git(t, dir, "status", "--porcelain"); st != "" {
+		t.Errorf("the rung left the leaf changed:\n%s", st)
+	}
+	if b, err := os.ReadFile(result); err == nil {
+		r, err = schema.Decode[schema.CheckResult](schema.ContractCheck, b)
+		if err != nil {
+			t.Fatalf("the result is not a valid ygg.check/v1: %v\n%s", err, b)
+		}
+		if r.Check != "web-screens" {
+			t.Errorf("the result is of the check %q", r.Check)
+		}
+	} else {
+		t.Fatalf("no result at $YGG_CHECK_RESULT: %v\n%s", err, out)
+	}
+	return code, out, captures, r
+}
+
+func TestScreensArePhotographedInBothModesBesideThePrototype(t *testing.T) {
+	check := a11yImage(t)
+	widths := []int{390, 820, 1280}
+	modes := []string{"light", "dark"}
+
+	// Two views of one address, one of them with a failure state, and a page taller than a picture holds. The contract has
+	// a security scheme, which a mock would answer with 401: the rung gives the page the success answer instead.
+	t.Run("each view, in both modes and every width, with its prototype", func(t *testing.T) {
+		leak, hits := listener(t)
+		dir, bin := screensLeaf(t, leak)
+		views := []screensView{
+			{ID: "home", Address: "/", Prototype: "home.html"},
+			{ID: "home", State: "expired", Address: "/", Answer: map[string]any{"method": "GET", "path": "/galleries/{id}", "status": 410}, Prototype: "home.html"},
+			{ID: "tall", Address: "/tall", Prototype: "home.html"},
+		}
+		code, out, captures, r := runScreens(t, check, dir, bin, views)
+		if code != 0 || !r.Passed {
+			t.Fatalf("exit %d\n%s\n%s", code, messages(r), out)
+		}
+		entries, _ := os.ReadDir(captures)
+		if len(entries) != len(views)*len(modes)*len(widths)*2 {
+			t.Errorf("%d files in the capture folder, want %d", len(entries), len(views)*len(modes)*len(widths)*2)
+		}
+		for _, v := range views {
+			for _, mode := range modes {
+				for _, w := range widths {
+					for _, side := range []string{"built", "prototype"} {
+						name := screensName(v.ID, v.State, mode, w, side)
+						img := readPicture(t, captures, name)
+						b := img.Bounds()
+						if b.Dx() != w || b.Dy() > 1632 || b.Dy() < 40 {
+							t.Errorf("%s is %dx%d, want %d wide and at most 1632 high", name, b.Dx(), b.Dy(), w)
+						}
+						if st, _ := os.Stat(filepath.Join(captures, name)); st.Size() > 2<<20 {
+							t.Errorf("%s is %d bytes, over 2 MiB", name, st.Size())
+						}
+						switch {
+						case side == "prototype":
+							// Scripts are off: the page's own script that turns the block red does not run. The caption is
+							// 32 pixels, outside the page: the page's 900 (the browser's window, since the page is shorter) follow it.
+							if got := pixel(img, 50, 32+50); got != [3]uint8{0, 0, 255} || b.Dy() != 932 {
+								t.Errorf("%s: block %v and height %d, want blue and 932", name, got, b.Dy())
+							}
+						case v.ID == "tall":
+							if b.Dy() != 1632 {
+								t.Errorf("%s is %d high, want 1632: the page cut at 1600 under a caption of 32", name, b.Dy())
+							}
+						default:
+							want := [3]uint8{255, 255, 255}
+							if mode == "dark" {
+								want = [3]uint8{0, 0, 0}
+							}
+							if got := pixel(img, w-5, 32+300); got != want || b.Dy() != 932 {
+								t.Errorf("%s: background %v and height %d, want %v and 932", name, got, b.Dy(), want)
+							}
+							// A has the success answer, though the contract asks for credentials; B too, but for the view with
+							// the state, which has the named answer.
+							a, bb := pixel(img, 50, 32+50), pixel(img, 150, 32+50)
+							wantB := [3]uint8{0, 170, 0}
+							if v.State != "" {
+								wantB = [3]uint8{255, 136, 0}
+							}
+							if a != [3]uint8{0, 170, 0} || bb != wantB {
+								t.Errorf("%s: blocks %v and %v, want green and %v", name, a, bb, wantB)
+							}
+						}
+					}
+				}
+			}
+		}
+		got := calls(bin)
+		if strings.Contains(got, "mock GET /galleries prefer=code") || strings.Count(got, "mock GET /galleries/sample prefer=code=410 -> 410") == 0 ||
+			strings.Contains(got, "-> 401") {
+			t.Errorf("the mock was asked wrong:\n%s", got)
+		}
+		if strings.Contains(got, "contracts/api.openapi.yaml") {
+			t.Errorf("the mock was given the leaf's contract, not a copy without credentials:\n%s", got)
+		}
+		if hits.Load() != 0 {
+			t.Error("a listener outside the app was reached")
+		}
+	})
+
+	// An address no route matches is a finding that names the screen and the address; no picture of it is kept. A
+	// prototype that is not there is a finding too.
+	t.Run("an unrouted address", func(t *testing.T) {
+		dir, bin := screensLeaf(t, 1)
+		views := []screensView{
+			{ID: "missing-page", Address: "/nowhere/at-all", Prototype: "home.html"},
+			{ID: "no-proto", Address: "/tall", Prototype: "gone.html"},
+		}
+		code, out, captures, r := runScreens(t, check, dir, bin, views)
+		got := messages(r)
+		if code == 0 || r.Passed || !strings.Contains(got, `lint: screens: missing-page: the address /nowhere/at-all matches no route of the app's router`) ||
+			!strings.Contains(got, "no-proto") || !strings.Contains(got, "gone.html") {
+			t.Errorf("exit %d\n%s\n%s", code, got, out)
+		}
+		for _, name := range []string{screensName("missing-page", "", "light", 1280, "built"), screensName("missing-page", "", "light", 1280, "prototype")} {
+			if _, err := os.Stat(filepath.Join(captures, name)); err == nil {
+				t.Errorf("%s was written for a screen with no route", name)
+			}
+		}
+	})
+
+	// A page that sends the browser elsewhere: the caption says both paths. A page that raises an error: the caption says
+	// how many.
+	t.Run("a redirect and an error", func(t *testing.T) {
+		dir, bin := screensLeaf(t, 1)
+		views := []screensView{
+			{ID: "moved", Address: "/old", Prototype: "home.html"},
+			{ID: "boom", Address: "/boom", Prototype: "home.html"},
+		}
+		code, out, captures, r := runScreens(t, check, dir, bin, views)
+		if code != 0 || !r.Passed {
+			t.Fatalf("exit %d\n%s\n%s", code, messages(r), out)
+		}
+		for _, name := range []string{screensName("moved", "", "dark", 820, "built"), screensName("boom", "", "light", 390, "built")} {
+			readPicture(t, captures, name)
+		}
+		for _, want := range []string{"screens: wrote " + screensName("moved", "", "dark", 820, "built") + ": screen moved | state none | dark | 820px | built | address /old, shown at /new",
+			"screens: wrote " + screensName("boom", "", "light", 390, "built") + ": screen boom | state none | light | 390px | built | 1 error"} {
+			if !strings.Contains(out, want) {
+				t.Errorf("the log lacks %q:\n%s", want, out)
+			}
+		}
+		if strings.Contains(out, screensName("moved", "", "dark", 820, "prototype")+": screen moved | state none | dark | 820px | prototype | address") {
+			t.Error("a prototype's caption names a redirect")
+		}
+	})
+
+	// The page asks for a server, a script, a frame and a socket outside the app, and for images: one the build holds, one
+	// it does not, one outside. Nothing outside is reached; the two images that are not the build's show a placeholder.
+	t.Run("an outside request", func(t *testing.T) {
+		leak, hits := listener(t)
+		dir, bin := screensLeaf(t, leak)
+		code, out, captures, r := runScreens(t, check, dir, bin, []screensView{{ID: "leaky", Address: "/leak", Prototype: "home.html"}})
+		if code != 0 || !r.Passed {
+			t.Fatalf("exit %d\n%s\n%s", code, messages(r), out)
+		}
+		if n := hits.Load(); n != 0 {
+			t.Errorf("%d requests reached a server outside the app", n)
+		}
+		img := readPicture(t, captures, screensName("leaky", "", "light", 1280, "built"))
+		if got := pixel(img, 25, 32+25); got != [3]uint8{255, 0, 0} {
+			t.Errorf("the image the build holds is %v, want red", got)
+		}
+		for _, x := range []int{75, 125} {
+			if got := pixel(img, x, 32+25); got[0] != got[1] || got[1] != got[2] || got[0] < 60 || got[0] > 240 {
+				t.Errorf("the image at x=%d is %v, want the placeholder's grey", x, got)
+			}
+		}
+	})
+
+	// A page that never stops is a finding that names the screen, and the rung ends.
+	t.Run("a page that never stops", func(t *testing.T) {
+		dir, bin := screensLeaf(t, 1)
+		start := time.Now()
+		code, out, _, r := runScreens(t, check, dir, bin, []screensView{{ID: "forever", Address: "/hang", Prototype: "home.html"}}, "YGG_SCREENS_PAGE_MS=2000")
+		if code == 0 || r.Passed || !strings.Contains(messages(r), "lint: screens: forever: the page did not settle") {
+			t.Errorf("exit %d\n%s\n%s", code, messages(r), out)
+		}
+		if took := time.Since(start); took > 90*time.Second {
+			t.Errorf("the rung took %v for one page that never stops", took)
+		}
+	})
+}
+
+// The script around the browser's side (RS-T08): it does nothing but empty its folder when the task lists no screen; with
+// views it gives the mock a copy of the contract with no credentials, serves the build with the baked server, runs the
+// browser's side from the image, and turns each finding into a failure. A stand-in plays the browser's side here.
+func TestScreensRungEmptiesItsFolderAndTurnsFindingsIntoFailures(t *testing.T) {
+	needPython(t)
+	conv := converterBin(t)
+	node, err := exec.LookPath("node")
+	if err != nil {
+		t.Fatal(err)
+	}
+	listed := `[{"id":"home","address":"/","prototype":"home.html"}]`
+	run := func(t *testing.T, captures string, env ...string) (int, string, string, schema.CheckResult) {
+		t.Helper()
+		bin := t.TempDir()
+		stub(t, bin, "prism", serve("--port"))
+		stub(t, bin, "node", `case "$1" in
+  */lib/contract.mjs)
+    echo "contract $2" >> "`+bin+`/calls.log"
+    cp "$2" "$3"
+    exit 0 ;;
+  */lib/screens.mjs)
+    echo "probe $1 $2 $3 $4 $5 $6 views=$YGG_SCREENS" >> "`+bin+`/calls.log"
+    [ -z "$STUB_FINDINGS" ] || printf '%s\n' "$STUB_FINDINGS" > "$6"
+    echo "screens: visited some pages"
+    exit "${STUB_PROBE_EXIT:-0}" ;;
+  */config/serve.mjs)
+    echo "serve $1 API_URL=$API_URL HOST=$HOST S3=${S3_ENDPOINT-unset}" >> "`+bin+`/calls.log"
+    exec python3 -m http.server "$PORT" --bind 127.0.0.1 >/dev/null 2>&1 ;;
+esac
+exec `+node+` "$@"
+`)
+		webTools(t, bin, map[string]string{"vite": ""})
+		dir := repo(t, map[string]string{"package.json": "{}", ".gitignore": "node_modules/\ndist/\n", "contracts/api.openapi.yaml": "openapi: 3.1.0\n"})
+		put(t, dir, map[string]string{"dist/index.html": "<html></html>"})
+		result := filepath.Join(t.TempDir(), "result.json")
+		mock, app := freePort(t), freePort(t)
+		env = append([]string{"YGG_CAPTURES=" + captures, "YGG_MOCK_PORT=" + strconv.Itoa(mock), "YGG_APP_PORT=" + strconv.Itoa(app), "YGG_E2E_WAIT=5",
+			"YGG_CHECK_RESULT=" + result, "PATH=" + conv + ":" + bin + ":" + os.Getenv("PATH")}, env...)
+		code, out := script(t, dir, bin, "web-screens.sh", env...)
+		time.Sleep(300 * time.Millisecond)
+		if listening(mock) || listening(app) {
+			t.Error("a server the script started was still up when it ended")
+		}
+		if st := git(t, dir, "status", "--porcelain"); st != "" {
+			t.Errorf("the check left the leaf changed:\n%s", st)
+		}
+		var r schema.CheckResult
+		if b, err := os.ReadFile(result); err == nil {
+			if r, err = schema.Decode[schema.CheckResult](schema.ContractCheck, b); err != nil {
+				t.Fatalf("not a valid result: %v\n%s", err, b)
+			}
+		}
+		return code, out, calls(bin), r
+	}
+	old := func(t *testing.T) string {
+		t.Helper()
+		folder := filepath.Join(t.TempDir(), "ygg-captures")
+		put(t, folder, map[string]string{"old.png": "x", "nested/older.png": "x"})
+		return folder
+	}
+	empty := func(t *testing.T, folder string) {
+		t.Helper()
+		if entries, err := os.ReadDir(folder); err != nil || len(entries) != 0 {
+			t.Errorf("the capture folder holds %v (%v), want it empty", entries, err)
+		}
+	}
+
+	t.Run("no screen", func(t *testing.T) {
+		for name, env := range map[string]string{"unset": "YGG_SCREENS=", "empty list": "YGG_SCREENS=[]", "null": "YGG_SCREENS=null"} {
+			folder := old(t)
+			code, out, got, r := run(t, folder, env)
+			if code != 0 || !r.Passed || got != "" {
+				t.Errorf("%s: exit %d, calls %q\n%s", name, code, got, out)
+			}
+			empty(t, folder)
+		}
+	})
+
+	t.Run("a clean run", func(t *testing.T) {
+		folder := old(t)
+		code, out, got, r := run(t, folder, "YGG_SCREENS="+listed)
+		if code != 0 || !r.Passed {
+			t.Fatalf("exit %d\n%s\n%s", code, messages(r), out)
+		}
+		empty(t, folder)
+		for _, want := range []string{"contract contracts/api.openapi.yaml", "serve " + bakedPath("serve.mjs") + " API_URL=http://127.0.0.1:", " HOST=127.0.0.1 S3=unset",
+			"probe " + filepath.Join(filepath.Dir(filepath.Dir(bakedPath("serve.mjs"))), "lib", "screens.mjs"), "views=" + listed} {
+			if !strings.Contains(got, want) {
+				t.Errorf("calls lack %q:\n%s", want, got)
+			}
+		}
+		if strings.Contains(got, "npm") {
+			t.Errorf("the capture rung installed something:\n%s", got)
+		}
+	})
+
+	t.Run("a link in place of the folder", func(t *testing.T) {
+		target := t.TempDir()
+		put(t, target, map[string]string{"keep.txt": "x"})
+		folder := filepath.Join(t.TempDir(), "ygg-captures")
+		if err := os.Symlink(target, folder); err != nil {
+			t.Fatal(err)
+		}
+		if code, out, _, _ := run(t, folder, "YGG_SCREENS="+listed); code != 0 {
+			t.Fatalf("exit %d\n%s", code, out)
+		}
+		if _, err := os.Stat(filepath.Join(target, "keep.txt")); err != nil {
+			t.Error("the rung emptied the folder a link pointed to")
+		}
+		if st, err := os.Lstat(folder); err != nil || !st.IsDir() {
+			t.Errorf("the capture folder is not a folder: %v", err)
+		}
+	})
+
+	t.Run("findings and a browser that cannot run", func(t *testing.T) {
+		findings := "screens: home: the address /x matches no route of the app's router\nscreens: other: the page did not settle"
+		code, out, _, r := run(t, old(t), "YGG_SCREENS="+listed, "STUB_PROBE_EXIT=1", "STUB_FINDINGS="+findings)
+		if code == 0 || r.Passed || messages(r) != "lint: "+strings.ReplaceAll(findings, "\n", "\nlint: ") {
+			t.Errorf("two findings: exit %d, failures:\n%s\n%s", code, messages(r), out)
+		}
+		for name, env := range map[string][]string{"could not run": {"STUB_PROBE_EXIT=3"}, "findings with no findings": {"STUB_PROBE_EXIT=1"}, "died": {"STUB_PROBE_EXIT=139"}} {
+			code, out, _, r = run(t, old(t), append([]string{"YGG_SCREENS=" + listed}, env...)...)
+			if code == 0 || r.Passed || len(r.Failures) != 1 || !strings.Contains(messages(r), "other: screens: the capture could not run") {
+				t.Errorf("%s: exit %d, failures:\n%s\n%s", name, code, messages(r), out)
+			}
+		}
+	})
 }

@@ -116,6 +116,23 @@ change proposal `2026-10-17-realm-leaf-naming`).
   (root's, installed as its lock file says, with package scripts off), and makes its typed result from the checker's
   `--json` report. The web template holds the
   mark, so a new leaf is checked; a leaf made from an earlier template has none and needs no change.
+- The screens' capture (`web-screens-build` and `web-screens`, the rungs `screens-build` and `screens`, last in the
+  ladder, per task; spec §9.5, "Screens, build" and "Screens, capture"; `leaf.captures` names `screens`). Odin gives them
+  the task's views in `YGG_SCREENS`, a JSON list: `id` (the screen), `state` (optional), `address`, `prototype` (the
+  file of the prototype page in `.ygg-inputs/ui-design/ui/`, which Odin writes after the build) and, with a state,
+  `answer` (`method`, a `path` of the contract, `status`). With no view, both do nothing (the capture only empties its
+  folder). The capture installs nothing and reads no setting of the leaf: it empties `/tmp/ygg-captures`, serves
+  `dist/` with the baked server in front of Prism, which mocks a copy of the contract with no `security` requirement
+  (`lib/contract.mjs`, which reads the contract with the `yaml` package of the a11y project), and runs
+  `lib/screens.mjs`. For each view, in light and dark at 390, 820 and 1280 pixels, it writes
+  `<screen>.<state or _>.<mode>.<width>.<built or prototype>.png`: the full page, cut at 1600 pixels, under a caption
+  of 32 pixels that a page of its own draws (screen, state, mode, width, side; both paths when the app led elsewhere;
+  the count of errors the page raised). A state's answer is asked of Prism with a `Prefer: code=` header on that
+  method and path only. The browser loads the app's origin only: an image the build does not hold, or from another
+  origin, is a grey placeholder, every other request and every socket is refused, downloads and service workers are
+  off, and the prototype loads with scripts off. An address that matches no route of the router, a page that does not
+  settle in 20 seconds, a prototype that is missing, a picture over 2 MiB or pictures over 18 MiB are findings; the run
+  ends within 5 minutes.
 - The screen model's checker, `devcontainer/screen-model/check.mjs` (spec §9.4, §9.5): run in a leaf's top folder,
   it places every script of `src/` in a zone by its path (screen type, hook, view, component, `lib`, API client, schema, `data`, wiring, test) and judges each import, in every
   written form, against the zones' import table and the presentation list of packages; a screen type holds only

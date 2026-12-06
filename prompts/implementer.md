@@ -51,6 +51,10 @@ Then build:
 - **Match the prototype**, in light and dark, on a phone and on a wide screen: the same sections in the same order,
   the same base components, variants and states. The prototype is a static page with sample content: build it with
   the leaf's React components, routes and real data, not with the page's markup or its classes.
+- **Build each screen of your task at the address that `ui.md` gives it**, with a route of the app's router that
+  matches that address. After your task, the factory opens each of those addresses in a browser, in light and dark, at
+  three widths, beside the screen's prototype, and photographs both; an address that no route matches is a finding.
+  The photographs are of fake data, so the screen must show its states from the contract's examples.
 - **A component of the product's own** is built from its recipe in ui.md: for each part and state, the tokens it
   names, and its layout as given. ui/recipes.css, beside the prototypes, shows the same recipe as CSS; write the
   component's rules into the leaf. Put it in `src/components`. Its root carries `data-component` with the recipe's

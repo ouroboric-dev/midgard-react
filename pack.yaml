@@ -22,9 +22,12 @@ checks:
   fidelity: [/opt/ygg/checks/web-fidelity.sh]
   # axe-core on every route, light and dark (spec §9.5, UI checks).
   a11y: [/opt/ygg/checks/web-a11y.sh]
-  # The build the screen capture needs (RS-T08 puts it in the ladder before the capture): it builds only when the
-  # task lists a screen.
+  # The build the screen capture needs: it builds only when the task lists a screen, and runs directly before the
+  # capture.
   screens-build: [/opt/ygg/checks/web-screens-build.sh]
+  # The capture (spec §9.5, "Screens, capture"): it photographs the task's views, built and as their prototypes, and
+  # runs directly after screens-build. Odin reads its pictures, so leaf.captures names it.
+  screens: [/opt/ygg/checks/web-screens.sh]
   accept: [/opt/ygg/checks/accept-e2e.sh]
 leaf:
   ui: true
@@ -32,7 +35,8 @@ leaf:
   template: templates/web
   first_commit: [LICENSE]
   implementer: prompts/implementer.md
-  checks: [tokens, boundaries, static, unit, tdd, contract, deps, security, e2e, a11y]
+  checks: [tokens, boundaries, static, unit, tdd, contract, deps, security, e2e, a11y, screens-build, screens]
+  captures: screens
 sandbox:
   build: devcontainer
   target: web
