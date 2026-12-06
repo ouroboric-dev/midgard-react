@@ -173,8 +173,8 @@ func TestA11ysPackagesArePinnedPolicyCleanAndBakedIntoTheImage(t *testing.T) {
 		}
 	}
 	slices.Sort(names)
-	if strings.Join(names, ",") != "axe-core,playwright-core" || len(pkg.DevDependencies)+len(pkg.Scripts) != 0 {
-		t.Errorf("the a11y project depends on %v (dev %v) and has scripts %v; want axe-core and playwright-core only", names, pkg.DevDependencies, pkg.Scripts)
+	if strings.Join(names, ",") != "axe-core,playwright-core,yaml" || len(pkg.DevDependencies)+len(pkg.Scripts) != 0 {
+		t.Errorf("the a11y project depends on %v (dev %v) and has scripts %v; want axe-core, playwright-core and yaml (the capture rung reads the contract with it) only", names, pkg.DevDependencies, pkg.Scripts)
 	}
 	if want := `"@playwright/test": "` + pkg.Dependencies["playwright-core"] + `"`; !strings.Contains(read("templates", "web", "package.json"), want) {
 		t.Errorf("playwright-core is %s; the template's Playwright is another, so the image's browser would not match", pkg.Dependencies["playwright-core"])

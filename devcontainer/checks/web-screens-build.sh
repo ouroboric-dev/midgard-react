@@ -11,6 +11,9 @@ here="$(cd "$(dirname "$0")" && pwd)"
 # shellcheck source-path=SCRIPTDIR source=lib/result.sh
 . "$here/lib/result.sh"
 trap 'rc=$?; ygg_configs_remove; ygg_finish "$rc"' EXIT
+# The protected files come first, for a task with screens or without: a rung refuses what it must refuse before it
+# decides it has nothing to do.
+ygg_protected
 screens="$(printf '%s' "${YGG_SCREENS:-}" | tr -d '[:space:]')"
 case "$screens" in
 '' | '[]' | '{}' | 'null')
@@ -18,7 +21,6 @@ case "$screens" in
   exit 0
   ;;
 esac
-ygg_protected
 # A clean install first: npm ci deletes node_modules, which the agent can write, so no tool it left there runs.
 ygg_logged build "npm ci failed" npm ci --ignore-scripts --no-audit --no-fund
 ygg_stage build "the baked tool configs could not be installed in the leaf"

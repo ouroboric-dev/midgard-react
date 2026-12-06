@@ -63,9 +63,12 @@ func TestThePackLoadsAsAFlavorWithTwoStacksFromOneContext(t *testing.T) {
 	if p.Routing != nil {
 		t.Errorf("routing = %+v; the graph pack's routing block is the one a move measures, so a realm sets none", p.Routing)
 	}
-	want := []string{"tokens", "boundaries", "static", "unit", "tdd", "contract", "deps", "security", "e2e", "a11y"}
+	want := []string{"tokens", "boundaries", "static", "unit", "tdd", "contract", "deps", "security", "e2e", "a11y", "screens-build", "screens"}
 	if strings.Join(p.Leaf.Checks, ",") != strings.Join(want, ",") {
-		t.Errorf("the ladder is %v, want %v: cheap rungs first, the browser last", p.Leaf.Checks, want)
+		t.Errorf("the ladder is %v, want %v: cheap rungs first, the browser last, the screens' build directly before their capture", p.Leaf.Checks, want)
+	}
+	if p.Leaf.Captures != "screens" {
+		t.Errorf("leaf.captures is %q, want screens: the rung that photographs the task's screens (spec §9.4)", p.Leaf.Captures)
 	}
 	for name, argv := range p.Checks {
 		if len(argv) != 1 || !strings.HasPrefix(argv[0], "/opt/ygg/checks/") {
