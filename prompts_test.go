@@ -164,3 +164,20 @@ func TestPromptSaysToBuildEachScreenAtItsAddress(t *testing.T) {
 		}
 	}
 }
+
+// Signed-in screens (RS-T18): the capture rung sends no credentials, so a guard that asks the API shows its screen
+// and a guard that reads the browser shows the sign-in page. The implementer prompt makes the first the rule.
+func TestPromptGuardsAskTheAPI(t *testing.T) {
+	t.Parallel()
+	flat := strings.Join(strings.Fields(prompt(t, "implementer.md")), " ")
+	for _, want := range []string{
+		"guard of a screen asks the API (for example `GET /me`)",
+		"never reads a token from the browser",
+		"the token goes in a request header",
+		"a private link carries its secret in the address and the API checks it",
+	} {
+		if !strings.Contains(flat, want) {
+			t.Errorf("prompts/implementer.md does not say %q", want)
+		}
+	}
+}
