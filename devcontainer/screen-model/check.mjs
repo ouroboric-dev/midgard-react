@@ -8,9 +8,20 @@
 //   draw        a hook or data/ can draw: it is not .ts, or it imports react-dom or createElement
 //   unresolved  an import that cannot be followed to a file or a package, so it cannot be judged
 //   parse       a script that does not parse
+// and has no way around it:
+//   global       a screen type, a view, a component, lib or wiring reaches the network: fetch and its like, bare or
+//                as a member of a global object, or a computed member of window, globalThis or self
+//   api-address  one of those holds a string that starts with /api
+//   eval         eval
+//   require      require
+//   glob         import.meta.glob, but for lib's with patterns under design/
+//   link         a symbolic link anywhere in the leaf outside src/ (in src/ it is a zone's), packages aside
+//   script       a script in public/, or one of index.html other than /src/main.tsx
+// An import() whose address is not a literal is unresolved, and one that leaves src/ is refused by the table.
 // The leaf is untrusted: nothing of it is run or imported. It is read as TypeScript's parser reads it, so a comment
 // is never code and silences nothing. The zones, the alias @/ (src/) and the lists are here: no tsconfig, lint
-// config or other setting of the leaf is read. Tests (*.test.ts(x), src/test-setup.ts, src/test/) are not read.
+// config or other setting of the leaf is read. Of a package.json only the name is read, to refuse an import of the
+// leaf by its own name. Tests (*.test.ts(x), src/test-setup.ts, src/test/) are not read.
 //
 // Its one package is TypeScript, found as Node finds any package from this file's folder: beside it in the work
 // image, in the leaf's own packages where a product holds a copy of this file.
@@ -145,6 +156,23 @@ function judgeDraw(zone, ref, name) {
 
 // ---- following an import ----
 
+// ownNames are the names under which a script may import its own leaf: those of the package.json beside it and above
+// it. With "exports" there, such an import reaches any file, whatever the table says. A name only adds findings.
+function ownNames(from) {
+  const names = [];
+  for (let dir = path.posix.dirname(from); ; dir = path.posix.dirname(dir)) {
+    const manifest = path.posix.join(dir, "package.json");
+    if (isFile(manifest)) {
+      try {
+        names.push(JSON.parse(fs.readFileSync(path.join(leaf, manifest), "utf8").replace(/^\uFEFF/, "")).name);
+      } catch (error) {
+        if (!(error instanceof SyntaxError || error instanceof TypeError)) throw error; // nothing resolves by it either
+      }
+    }
+    if (dir === ".") return names;
+  }
+}
+
 const extensions = [".mjs", ".js", ".mts", ".ts", ".jsx", ".tsx", ".json", ".cjs", ".cts", ".d.ts"];
 
 // filesAt are the files that a path of the leaf may stand for, as the bundler and the type check look for them: the
@@ -172,7 +200,9 @@ function follow(from, spec, relative) {
     if (parts.some((p) => p === "" || p === "." || p === ".." || p.includes("\\"))) return { why: "it is no name of a package" };
     // The type check would read it from the leaf's top (baseUrl), where the bundler looks for a package.
     if (parts[0] === "src" || (parts[0] !== "node_modules" && stat(parts[0])?.isDirectory())) return { why: "it reads as a path from the leaf's top: write it relative, or with @/" };
-    return { name: parts.slice(0, clean.startsWith("@") ? 2 : 1).join("/"), clean };
+    const name = parts.slice(0, clean.startsWith("@") ? 2 : 1).join("/");
+    if (ownNames(from).includes(name)) return { why: "it names the leaf itself as a package: write it relative, or with @/" };
+    return { name, clean };
   }
   base = base.replace(/(?<=.)\/+$/, ""); // a slash at the end hides no file
   // What is outside the leaf is not looked at.
@@ -191,6 +221,9 @@ function mentionsModuleUrl(node) {
   if (name === "url" && ts.isMetaProperty(node.expression) && node.expression.keywordToken === ts.SyntaxKind.ImportKeyword) return true;
   return ts.forEachChild(node, mentionsModuleUrl) === true;
 }
+
+// isImportCallee says whether a call is an import(), import.defer() and its like among them.
+const isImportCallee = (e) => e.kind === ts.SyntaxKind.ImportKeyword || (ts.isMetaProperty(e) && e.keywordToken === ts.SyntaxKind.ImportKeyword && e.name.text !== "meta");
 
 // elements are the names a list of an import or an export takes from the other module.
 const elements = (list, typeOnly) => list.map((e) => ({ name: (e.propertyName ?? e.name).text, type: typeOnly || e.isTypeOnly, node: e }));
@@ -224,10 +257,9 @@ function referenceOf(node) {
     return { at, spec: literal(at), names: first ? [{ name: first.text, type: true, node: first }] : null, type: true };
   }
   if (ts.isModuleDeclaration(node) && ts.isStringLiteral(node.name)) return { at: node.name, spec: node.name.text, names: null, type: true };
-  if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword) {
+  if (ts.isCallExpression(node) && isImportCallee(node.expression)) {
     const at = node.arguments[0];
-    const spec = literal(at);
-    return spec === null ? undefined : { at, spec, names: null, type: false };
+    return { at, spec: literal(at), names: null, type: false };
   }
   // new URL(address, import.meta.url) is how the bundler takes a file in without the word import.
   if (ts.isNewExpression(node) && node.arguments?.length > 1 && mentionsModuleUrl(node.arguments[1])) {
@@ -246,6 +278,129 @@ function isType(statement) {
   return statement.isTypeOnly || list.every((e) => e.isTypeOnly); // export {} among them
 }
 
+// ---- globals and ways out ----
+
+const network = new Set(["fetch", "XMLHttpRequest", "WebSocket", "EventSource", "sendBeacon"]);
+const offline = new Set(["screen type", "view", "component", "lib", "wiring"]); // the zones that may not reach it
+const globalObjects = new Set(["window", "globalThis", "self", "navigator"]);
+
+// unwrap is the expression under what changes nothing of its value.
+function unwrap(e) {
+  for (;;) {
+    if (ts.isParenthesizedExpression(e) || ts.isAsExpression(e) || ts.isSatisfiesExpression(e) || ts.isNonNullExpression(e) || ts.isTypeAssertionExpression(e)) e = e.expression;
+    else if (ts.isBinaryExpression(e) && e.operatorToken.kind === ts.SyntaxKind.CommaToken) e = e.right;
+    else return e;
+  }
+}
+
+const isAccess = (node) => ts.isPropertyAccessExpression(node) || ts.isElementAccessExpression(node);
+
+// memberName is the member that an access names, or null when it is computed.
+function memberName(node) {
+  if (ts.isPropertyAccessExpression(node)) return node.name.text;
+  const at = unwrap(node.argumentExpression);
+  return literal(at) ?? (ts.isNumericLiteral(at) ? at.text : null);
+}
+
+// globalName is the global object that an expression is, by itself or through others (window.self), or nothing.
+function globalName(expression) {
+  const e = unwrap(expression);
+  const name = ts.isIdentifier(e) ? e.text : isAccess(e) && globalName(e.expression) ? memberName(e) : null;
+  return globalObjects.has(name) ? name : undefined;
+}
+
+// isUse says whether an identifier is used as a value: it is not the name that a declaration or a member gives.
+function isUse(node) {
+  const parent = node.parent;
+  if (ts.isShorthandPropertyAssignment(parent)) return true;
+  if (ts.isExportSpecifier(parent)) return !parent.parent.parent.moduleSpecifier && (parent.propertyName ?? parent.name) === node;
+  return parent.name !== node && parent.propertyName !== node;
+}
+
+// isTypePosition says whether a node is a type, which is never run. What a class extends is run.
+function isTypePosition(node) {
+  if (!ts.isExpressionWithTypeArguments(node)) return ts.isTypeNode(node);
+  const clause = node.parent;
+  return ts.isHeritageClause(clause) && !(clause.token === ts.SyntaxKind.ExtendsKeyword && ts.isClassLike(clause.parent));
+}
+
+// takenFrom are the members that a destructuring takes from a global object: [name or null when computed or the
+// rest, node, the pattern the member is taken apart with].
+function takenFrom(node) {
+  if ((ts.isVariableDeclaration(node) || ts.isParameter(node)) && ts.isObjectBindingPattern(node.name) && node.initializer) {
+    const from = globalName(node.initializer);
+    return from && { from, pattern: node.name };
+  }
+  if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.EqualsToken && ts.isObjectLiteralExpression(node.left)) {
+    const from = globalName(node.right);
+    return from && { from, pattern: node.left };
+  }
+}
+
+const keyName = (key) => (ts.isIdentifier(key) ? key.text : literal(ts.isComputedPropertyName(key) ? key.expression : key));
+
+function judgePattern(from, pattern, judgeMember) {
+  for (const element of pattern.elements ?? pattern.properties) {
+    const rest = element.dotDotDotToken !== undefined || ts.isSpreadAssignment(element);
+    const name = rest ? null : keyName(element.propertyName ?? element.name);
+    judgeMember(from, name, element);
+    const inner = ts.isBindingElement(element) ? element.name : element.initializer;
+    if (globalObjects.has(name) && inner && (ts.isObjectBindingPattern(inner) || ts.isObjectLiteralExpression(inner))) judgePattern(name, inner, judgeMember);
+  }
+}
+
+// underDesign says whether a pattern of import.meta.glob in the file from stays under the leaf's design/: written
+// relative or from the leaf's top, and with nothing after its start that could walk up again.
+function underDesign(from, pattern) {
+  const bare = pattern.replace(/^!/, "");
+  const start = bare.match(/^(?:\/|(?:\.\.?\/)+)/)?.[0];
+  if (!start || /[\\{[(]/.test(bare) || bare.slice(start.length).includes("..")) return false;
+  const full = start === "/" ? bare.slice(1) : path.posix.join(path.posix.dirname(from), bare);
+  return full.startsWith("design/");
+}
+
+// readsDesign says whether a call of import.meta.glob reads under design/ and nothing else. An option base would
+// move its patterns, so the options are written out and have none.
+function readsDesign(from, call) {
+  const [first, options, ...more] = call.arguments;
+  if (!first || more.length) return false;
+  const patterns = ts.isArrayLiteralExpression(first) ? [...first.elements] : [first];
+  if (!patterns.length || !patterns.every((p) => literal(p) !== null && underDesign(from, literal(p)))) return false;
+  if (!options) return true;
+  return ts.isObjectLiteralExpression(options) && options.properties.every((p) => ts.isPropertyAssignment(p) && !ts.isComputedPropertyName(p.name) && p.name.text !== "base");
+}
+
+// judgeOut reports what a node of a script reaches past the table: the network, eval, require and import.meta.glob.
+function judgeOut(file, zone, node, inType, report) {
+  const refuseNetwork = (what, at) => offline.has(zone.kind) && report(at, "global", `${described(zone)} does not reach the network, and this uses ${what}`);
+  const judgeName = (name, at) => {
+    if (network.has(name)) refuseNetwork(name, at);
+    if (name === "eval" || name === "require") report(at, name, `${name} is no way for a script of the product to run or load code`);
+  };
+  const judgeMember = (from, name, at) => {
+    if (name !== null) judgeName(name, at);
+    else if (from !== "navigator") refuseNetwork(`a computed member of ${from}`, at);
+  };
+  if (offline.has(zone.kind) && (ts.isStringLiteralLike(node) || ts.isTemplateHead(node)) && node.text.startsWith("/api"))
+    report(node, "api-address", `${described(zone)} holds no address of the API: "${node.text}"`);
+  if (isAccess(node)) {
+    const object = unwrap(node.expression);
+    if (ts.isMetaProperty(object) && object.keywordToken === ts.SyntaxKind.ImportKeyword) {
+      const name = memberName(node);
+      const allowed = zone.kind === "lib" && ts.isPropertyAccessExpression(node) && name === "glob" && ts.isCallExpression(node.parent) && node.parent.expression === node && readsDesign(file, node.parent);
+      if ((name === null || name.startsWith("glob")) && !allowed) report(node, "glob", "only lib may use import.meta.glob, called with literal patterns under design/ and no option base");
+    }
+  }
+  if (inType) return;
+  if (ts.isIdentifier(node) && isUse(node)) judgeName(node.text, node);
+  if (isAccess(node)) {
+    const from = globalName(node.expression);
+    if (from) judgeMember(from, memberName(node), node);
+  }
+  const taken = takenFrom(node);
+  if (taken) judgePattern(taken.from, taken.pattern, judgeMember);
+}
+
 function read(file, zone) {
   const text = fs.readFileSync(path.join(leaf, file), "utf8");
   const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, file.endsWith(".tsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
@@ -257,10 +412,12 @@ function read(file, zone) {
   if (error) return add(file, lineAt(error.start), "parse", `the script does not parse: ${ts.flattenDiagnosticMessageText(error.messageText, " ")}`);
   const typesOnly = (node) => report(node, "types-only", "a screen type holds only type declarations and type imports and exports");
   if (zone.kind === "screen type") for (const statement of source.statements) if (!isType(statement)) typesOnly(statement);
-  const visit = (node) => {
+  const visit = (node, inType) => {
     const ref = referenceOf(node);
     if (ref) judge({ ...ref, node: ref.at ?? node, report });
-    ts.forEachChild(node, visit);
+    const typed = inType || isTypePosition(node);
+    judgeOut(file, zone, node, typed, report);
+    ts.forEachChild(node, (child) => visit(child, typed));
   };
   const judge = (ref) => {
     if (zone.kind === "screen type" && !ref.type) typesOnly(ref.node);
@@ -275,7 +432,7 @@ function read(file, zone) {
       if (!allows(zone, target)) report(ref.node, "import", `${described(zone)} may not import ${described(target)} ("${ref.spec}")`);
     }
   };
-  visit(source);
+  visit(source, false);
 }
 
 // ---- the source ----
@@ -298,6 +455,107 @@ function walk(dir) {
   }
 }
 
+// ---- the page and public/ ----
+
+const markupName = /\.(?:html?|xhtml|xht|svg|xml)$/i;
+const rawText = new Set(["style", "title", "textarea", "xmp", "iframe", "noembed", "noframes", "noscript"]);
+// A page's white space is these five characters, fewer than \s.
+const tagStart = /<([a-z][^\t\n\f\r />]*)|<\/([a-z][^\t\n\f\r />]*)/iy;
+const attributeStart = /[\t\n\f\r /]*(?:(>)|([^\t\n\f\r />][^\t\n\f\r />=]*)(?:[\t\n\f\r ]*=[\t\n\f\r ]*(?:"([^"]*)"|'([^']*)'|([^\t\n\f\r >"'][^\t\n\f\r >]*)))?)/y;
+// endOf finds the end tag of an element whose content is not markup.
+const endOf = (name) => new RegExp(`</${name}(?=[\\t\\n\\f\\r />])`, "gi");
+
+// address is an attribute's value as far as it can hide javascript: in it.
+const address = (value) =>
+  value
+    .replace(/&#(?:x([0-9a-f]+)|(\d+));?/gi, (_, hex, dec) => String.fromCodePoint(Math.min(parseInt(hex ?? dec, hex ? 16 : 10), 0x10ffff)))
+    .replace(/&colon;/g, ":")
+    .replace(/&(?:Tab|NewLine);/g, "")
+    // eslint-disable-next-line no-control-regex
+    .replace(/[\x00-\x20]/g, "")
+    .toLowerCase();
+
+// tagAt reads the tag that starts at a place of a page, or nothing.
+function tagAt(text, at) {
+  tagStart.lastIndex = at;
+  const start = tagStart.exec(text);
+  if (!start) return;
+  const attributes = [];
+  let end = tagStart.lastIndex;
+  for (attributeStart.lastIndex = end; ; ) {
+    const found = attributeStart.exec(text);
+    if (!found) return { name: (start[1] ?? start[2]).toLowerCase(), closes: !start[1], attributes, end: text.length };
+    end = attributeStart.lastIndex;
+    if (found[1]) return { name: (start[1] ?? start[2]).toLowerCase(), closes: !start[1], attributes, end };
+    attributes.push({ name: found[2].toLowerCase(), value: found[3] ?? found[4] ?? found[5] ?? "" });
+  }
+}
+
+// judgeMarkup reports the scripts of a page, all but the one at the address main. A comment is passed over only
+// where it surely is one: past inline svg or math a browser reads comments and raw text otherwise, so from there on
+// every tag is judged wherever it stands.
+function judgeMarkup(file, main) {
+  const text = fs.readFileSync(path.join(leaf, file), "utf8");
+  const xml = !/\.html?$/i.test(file);
+  const refuse = (at, message) => add(file, text.slice(0, at).split("\n").length, "script", message);
+  if (text.includes("\0")) return refuse(0, "this page is not text that can be read for scripts");
+  // after is the place past the first match from a place on, or the end of the page.
+  const after = (pattern, from) => {
+    pattern.lastIndex = from;
+    return pattern.exec(text) ? pattern.lastIndex : text.length;
+  };
+  let sure = true;
+  for (let at = text.indexOf("<"), next; at >= 0; at = text.indexOf("<", next)) {
+    next = at + 1;
+    const tag = tagAt(text, at);
+    if (!tag) {
+      if (!sure) continue;
+      if (text.startsWith("<!--", at)) next = !xml && /^-?>/.test(text.slice(at + 4, at + 6)) ? at + 5 : after(xml ? /-->/g : /--!?>/g, at + 4);
+      else if (xml && text.startsWith("<![CDATA[", at)) next = after(/\]\]>/g, at);
+      else if (!xml && /^<(?:[!?]|\/)/.test(text.slice(at, at + 2))) next = after(/>/g, at);
+      continue;
+    }
+    if (sure) next = tag.end;
+    if (tag.closes) continue;
+    for (const { name, value } of tag.attributes) {
+      if (name.startsWith("on") || name === "srcdoc" || address(value).startsWith("javascript:")) refuse(at, `the attribute ${name} of <${tag.name}> holds a script`);
+    }
+    if (tag.name.replace(/^.*:/, "") === "script") {
+      const close = endOf(tag.name);
+      close.lastIndex = tag.end;
+      const end = close.exec(text)?.index ?? text.length;
+      const src = tag.attributes.find((a) => a.name === "src")?.value;
+      if (main === undefined || src !== main || text.slice(tag.end, end).trim() !== "")
+        refuse(at, main === undefined ? "public/ holds no script: it would be served as it is, unchecked" : `the only script of the page is ${main}, with nothing in it`);
+      if (sure) next = end;
+    } else if (!xml && sure) {
+      if (tag.name === "svg" || tag.name === "math") sure = false;
+      else if (tag.name === "plaintext") return;
+      else if (rawText.has(tag.name)) {
+        const close = endOf(tag.name);
+        close.lastIndex = tag.end;
+        next = close.exec(text)?.index ?? text.length;
+      }
+    }
+  }
+}
+
+// outside walks the leaf but for src/, which walk reads, and its installed packages: no link anywhere, and no script
+// in public/.
+function outside(dir) {
+  for (const entry of fs.readdirSync(path.join(leaf, dir), { withFileTypes: true })) {
+    const rel = path.posix.join(dir, entry.name);
+    const served = rel === "public" || rel.startsWith("public/");
+    if (entry.name === ".git" || (entry.name === "node_modules" && !served) || (rel === "src" && !entry.isSymbolicLink())) continue;
+    if (entry.isSymbolicLink()) add(rel, 1, "link", "a symbolic link leads where the check does not look: put the file itself there");
+    else if (entry.isDirectory()) outside(rel);
+    else if (served && scriptName.test(entry.name)) add(rel, 1, "script", "public/ holds no script: it would be served as it is, unchecked");
+    else if (served && markupName.test(entry.name)) judgeMarkup(rel);
+    else if (rel === "index.html") judgeMarkup(rel, "/src/main.tsx");
+  }
+}
+
+outside(".");
 if (stat("src")?.isDirectory()) walk("src");
 else add("src", 1, "zone", "there is no folder src/ to check");
 

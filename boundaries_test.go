@@ -2,6 +2,7 @@ package midgard
 
 import (
 	"encoding/json"
+	"fmt"
 	"maps"
 	"os"
 	"os/exec"
@@ -440,6 +441,314 @@ func TestEveryCrossingOfTheImportTableIsAFindingWithItsLine(t *testing.T) {
 			if !strings.HasPrefix(got[i], want[i]) {
 				t.Errorf("finding %d is %q, want %q", i, got[i], want[i])
 			}
+		}
+	})
+}
+
+// The globals and the ways out of the table (spec §9.5). Nothing a leaf holds turns a finding off: no comment, no
+// setting of its tools and no setting planted for the checker.
+func TestNoCommentOrConfigOfTheLeafTurnsTheBoundariesOff(t *testing.T) {
+	check := boundariesChecker(t)
+	// run puts body at file in the passing leaf and wants the one finding of rule on line.
+	run := func(name, file, body string, line, rule string, more ...map[string]string) {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			files := screenLeaf()
+			for _, m := range more {
+				maps.Copy(files, m)
+			}
+			files[file] = body
+			code, out := checkBoundaries(t, check, files)
+			oneFinding(t, code, out, file+":"+line+": screen-model/"+rule+":")
+		})
+	}
+	second := func(stmt string) string { return "// Example Studio\n" + stmt + "\n" }
+	// passes puts the files in the passing leaf and wants no finding.
+	passes := func(name string, more map[string]string) {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			files := screenLeaf()
+			maps.Copy(files, more)
+			code, out := checkBoundaries(t, check, files)
+			if code != 0 || boundaryFinding.MatchString(out) {
+				t.Errorf("exit %d\n%s", code, out)
+			}
+		})
+	}
+
+	// One crossing a line, under every comment that silences some tool, beside settings that would move the lines.
+	crossings := []struct{ stmt, rule string }{
+		{`import { api } from "@/lib/api";`, "import"},
+		{`export const a = () => fetch("healthz");`, "global"},
+		{`export const b = "/api/healthz";`, "api-address"},
+		{`export const c = (s: string) => eval(s);`, "eval"},
+		{`export const d = () => require("x");`, "require"},
+		{`export const e = (n: string) => import(/* @vite-ignore */ n);`, "unresolved"},
+		{`export const f = import.meta.glob("./*.ts");`, "glob"},
+	}
+	comments := []string{
+		"// eslint-disable-next-line", "/* eslint-disable */", "// @ts-ignore", "// @ts-expect-error", "// @ts-nocheck",
+		"// screen-model-disable-next-line", "/* screen-model: off */", "// biome-ignore all: Example Studio",
+	}
+	var body strings.Builder
+	var want []string
+	body.WriteString("/* eslint-disable */\n// @ts-nocheck\n")
+	line := 2
+	for i, c := range crossings {
+		fmt.Fprintf(&body, "%s\n%s // eslint-disable-line %s\n", comments[i%len(comments)], c.stmt, "screen-model/"+c.rule)
+		line += 2
+		want = append(want, fmt.Sprintf("src/components/bad.tsx:%d: screen-model/%s:", line, c.rule))
+	}
+	settings := map[string]string{
+		"tsconfig.json":                    `{"compilerOptions":{"baseUrl":"elsewhere","paths":{"@/*":["elsewhere/*"]}},"exclude":["src"]}`,
+		"elsewhere/lib/api.ts":             "export const api = 1;\n",
+		"src/tsconfig.json":                `{"compilerOptions":{"paths":{"@/*":["../elsewhere/*"]}}}`,
+		"eslint.config.js":                 "export default [{ ignores: [\"**\"] }];\n",
+		".eslintrc.json":                   `{"ignorePatterns":["**"]}`,
+		".eslintignore":                    "**\n",
+		"screen-model.config.json":         `{"ignore":["src/**"],"rules":{}}`,
+		".screen-model.json":               `{"off":true}`,
+		"screen-model.config.mjs":          "export default { ignore: [\"**\"] };\n",
+		"src/components/screen-model.json": `{"off":true}`,
+		".github/screen-model/config.json": `{"off":true}`,
+		"package.json":                     `{"name":"web","screenModel":{"off":true},"eslintConfig":{"ignorePatterns":["**"]}}`,
+	}
+	for name, files := range map[string]map[string]string{"comments alone": {}, "comments and settings of the leaf": settings} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			all := screenLeaf()
+			maps.Copy(all, files)
+			all["src/components/bad.tsx"] = body.String()
+			code, out := checkBoundaries(t, check, all)
+			got := boundaryFinding.FindAllString(out, -1)
+			if code != 1 || len(got) != len(want) {
+				t.Fatalf("exit %d, want %d findings\n%s", code, len(want), out)
+			}
+			for i := range want {
+				if !strings.HasPrefix(got[i], want[i]) {
+					t.Errorf("finding %d is %q, want %q", i, got[i], want[i])
+				}
+			}
+		})
+	}
+
+	// The globals, in the zones that may not reach the network.
+	zones := []string{"src/screens/home/bad.view.tsx", "src/components/bad.tsx", "src/lib/bad.ts", "src/routes/bad.tsx", "src/router.tsx", "src/main.tsx"}
+	for _, file := range zones {
+		run("fetch in "+file, file, second(`export const f = () => fetch("x");`), "2", "global")
+		run("an address of the API in "+file, file, second(`export const u = "/api";`), "2", "api-address")
+	}
+	// Whatever runs in a screen type is no type either: both are said.
+	t.Run("fetch in a screen type", func(t *testing.T) {
+		t.Parallel()
+		files := screenLeaf()
+		files["src/screens/home/screen.ts"] = second(`export const f = fetch;`)
+		code, out := checkBoundaries(t, check, files)
+		if code != 1 || !strings.Contains(out, "src/screens/home/screen.ts:2: screen-model/global:") || len(boundaryFinding.FindAllString(out, -1)) != 2 {
+			t.Errorf("exit %d\n%s", code, out)
+		}
+	})
+	run("an address of the API in a screen type", "src/screens/home/screen.ts", second(`export type U = "/api/photos";`), "2", "api-address")
+	for _, name := range []string{"fetch", "XMLHttpRequest", "WebSocket", "EventSource", "sendBeacon"} {
+		for way, stmt := range map[string]string{
+			"bare":                   `export const x = () => NAME;`,
+			"window":                 `export const x = () => window.NAME;`,
+			"globalThis":             `export const x = () => globalThis?.NAME;`,
+			"self":                   `export const x = () => self["NAME"];`,
+			"navigator":              `export const x = () => navigator.NAME;`,
+			"a chain":                `export const x = () => window.self[` + "`NAME`" + `];`,
+			"a cast":                 `export const x = () => (window as any)!.NAME;`,
+			"a destructuring":        `export const { NAME: x } = window;`,
+			"a nested destructuring": `export const { window: { NAME: x } } = globalThis;`,
+			"an assignment":          `let x; ({ NAME: x } = window);`,
+		} {
+			run(name+" by "+way, "src/components/bad.tsx", second(strings.ReplaceAll(stmt, "NAME", name)), "2", "global")
+		}
+	}
+	for name, stmt := range map[string]string{
+		"a shorthand property":         `export const o = { fetch };`,
+		"a class that extends one":     `export class S extends WebSocket {}`,
+		"an instantiation":             `export const f = fetch<string>;`,
+		"typeof as a value":            `export const t = typeof EventSource;`,
+		"an export of the name":        `export { fetch };`,
+		"JSX":                          `export const A = () => <p onClick={() => new XMLHttpRequest()} />;`,
+		"a computed member of window":  `export const f = (k: string) => window[k];`,
+		"a computed member of self":    `export const f = (k: string) => self["fe" + k];`,
+		"a computed member of a chain": `export const f = (k: string) => window.globalThis[k];`,
+		"a computed destructuring":     `export const f = (k: string) => { const { [k]: v } = globalThis; return v; };`,
+		"the rest of window":           `export const { location, ...rest } = window;`,
+	} {
+		run(name, "src/components/bad.tsx", second(stmt), "2", "global")
+	}
+	for name, stmt := range map[string]string{
+		"a string":               `export const u = '/api/photos';`,
+		"a template":             "export const u = `/api/photos`;",
+		"a template with a hole": "export const u = (id: string) => `/api/photos/${id}`;",
+		"an escape":              `export const u = "\x2fapi/photos";`,
+		"a JSX attribute":        `export const A = () => <a href="/api/photos">x</a>;`,
+	} {
+		run("an address of the API as "+name, "src/components/bad.tsx", second(stmt), "2", "api-address")
+	}
+
+	// eval, require and a computed import(), in every zone but test.
+	every := []string{"src/screens/home/bad.hook.ts", "src/screens/home/bad.view.tsx", "src/components/bad.tsx", "src/lib/bad.ts", "src/lib/api.ts", "src/data/bad.ts", "src/routes/bad.tsx"}
+	for _, file := range every {
+		run("eval in "+file, file, second(`export const f = (s: string) => eval(s);`), "2", "eval")
+		run("require in "+file, file, second(`export const f = () => require("x");`), "2", "require")
+		run("a computed import() in "+file, file, second(`export const f = (n: string) => import(n);`), "2", "unresolved")
+		run("a symbolic address in "+file, file, second("export const f = (n: string) => import(`./${n}`);"), "2", "unresolved")
+	}
+	for name, c := range map[string]struct{ stmt, rule string }{
+		"eval of window":          {`export const f = window.eval;`, "eval"},
+		"eval by another name":    {`export const f = eval;`, "eval"},
+		"require of globalThis":   {`export const f = globalThis["require"];`, "require"},
+		"require by another name": {`export const f = require;`, "require"},
+		"require.resolve":         {`export const f = require.resolve("x");`, "require"},
+		"import() of nothing":     {`export const f = () => import();`, "unresolved"},
+		"a deferred import()":     {`export const f = (n: string) => import.defer(n);`, "unresolved"},
+	} {
+		run(name, "src/data/bad.ts", second(c.stmt), "2", c.rule)
+	}
+
+	// An import that leaves src/, and the leaf's own name as a package, which package.json's exports can point anywhere.
+	run("an import that leaves src", "src/data/bad.ts", second(`import x from "../../serve.mjs";`), "2", "import", map[string]string{"serve.mjs": ""})
+	own := map[string]string{"package.json": `{"name":"web","exports":{"./*":"./src/*.ts"}}`}
+	for _, file := range every {
+		run("the leaf's own package in "+file, file, second(`import type X from "web/screens/other/view";`), "2", "unresolved", own)
+	}
+	run("the leaf's own package alone", "src/data/bad.ts", second(`export const f = () => import("@example-studio/web");`), "2", "unresolved",
+		map[string]string{"package.json": "\xef\xbb\xbf" + `{"name":"@example-studio/web"}`})
+	run("the name of a package.json nearer to the script", "src/data/bad.ts", second(`import x from "inner/bad";`), "2", "unresolved",
+		map[string]string{"src/package.json": `{"name":"inner","exports":{"./*":"./data/*.ts"}}`})
+
+	// import.meta.glob, but for lib's with patterns under design/.
+	for _, file := range []string{"src/screens/home/bad.hook.ts", "src/components/bad.tsx", "src/lib/api.ts", "src/data/bad.ts", "src/routes/bad.tsx"} {
+		run("a glob of design/ in "+file, file, second(`export const g = import.meta.glob("../../../design/*.json");`), "2", "glob")
+	}
+	for name, stmt := range map[string]string{
+		"of src":                      `export const g = import.meta.glob("../screens/*/view.tsx");`,
+		"of the alias":                `export const g = import.meta.glob("@/screens/*/view.tsx");`,
+		"that walks out of design":    `export const g = import.meta.glob("../../design/../src/data/*.ts");`,
+		"that walks out after a star": `export const g = import.meta.glob("../../design/**/../../src/*.ts");`,
+		"with braces":                 `export const g = import.meta.glob("../../design/{a,b}/*.json");`,
+		"of a folder like design":     `export const g = import.meta.glob("../../designs/*.json");`,
+		"with one pattern outside":    `export const g = import.meta.glob(["../../design/*.json", "./*.ts"]);`,
+		"with no pattern":             `export const g = import.meta.glob([]);`,
+		"with a computed pattern":     `export const g = (p: string) => import.meta.glob(p);`,
+		"with a base":                 `export const g = import.meta.glob("../../design/*.json", { base: "../data" });`,
+		"with computed options":       `export const g = (o: object) => import.meta.glob("../../design/*.json", o);`,
+		"with spread options":         `export const g = (o: object) => import.meta.glob("../../design/*.json", { ...o });`,
+		"not called":                  `export const g = import.meta.glob;`,
+		"by another name":             `export const g = import.meta.globEager("../../design/*.json");`,
+		"by a computed name":          `export const g = (n: string) => (import.meta as any)[n]("./*.ts");`,
+		"in brackets":                 `export const g = (import.meta as any)["glob"]("./*.ts");`,
+	} {
+		run("a glob in lib "+name, "src/lib/bad.ts", second(stmt), "2", "glob")
+	}
+
+	// A script of public/ and of index.html.
+	for _, file := range []string{"public/sw.js", "public/a/b.mjs", "public/x.TS", "public/node_modules/x/index.js"} {
+		run("a script: "+file, file, "// Example Studio\n", "1", "script")
+	}
+	for name, p := range map[string]struct{ file, body string }{
+		"a page with a script":           {"public/page.html", `<script src="/src/main.tsx"></script>`},
+		"an SVG with a script":           {"public/logo.svg", `<svg><script>1</script></svg>`},
+		"an SVG with a prefixed script":  {"public/logo.svg", `<s:svg xmlns:s="http://www.w3.org/2000/svg"><s:script>1</s:script></s:svg>`},
+		"an SVG with a handler":          {"public/logo.svg", `<svg onload="1"/>`},
+		"another script":                 {"index.html", `<script type="module" src="/src/other.tsx"></script>`},
+		"an inline script":               {"index.html", `<script>fetch("/api")</script>`},
+		"a body beside the main script":  {"index.html", `<script type="module" src="/src/main.tsx">1</script>`},
+		"a second src":                   {"index.html", `<script src="/x.js" src="/src/main.tsx"></script>`},
+		"a script in capitals":           {"index.html", `<SCRIPT SRC=/x.js></SCRIPT>`},
+		"a handler":                      {"index.html", `<body onload="go()"></body>`},
+		"a javascript address":           {"index.html", `<a href=" JavaScript&#58;go()">x</a>`},
+		"a frame's document":             {"index.html", `<iframe srcdoc="&lt;script&gt;"></iframe>`},
+		"a script after a short comment": {"index.html", `<!--><script src="/x.js"></script>-->`},
+		"a script after a bang comment":  {"index.html", `<!-- a --!><script src="/x.js"></script>-->`},
+		"a comment opened in a style":    {"index.html", `<style><!--</style><script src="/x.js"></script>-->`},
+		"a comment opened in a value":    {"index.html", `<p title="<!--"></p><script src="/x.js"></script>-->`},
+		"a comment after inline SVG":     {"index.html", `<svg><style><a title="</style><!--"></a></style></svg><script src="/x.js"></script>`},
+		"a CDATA section":                {"index.html", `<svg><![CDATA[><!--]]></svg><script src="/x.js"></script>`},
+	} {
+		run(name+" in "+p.file, p.file, "<!doctype html>\n"+p.body+"\n", "2", "script")
+	}
+	run("a page that is not text", "index.html", "<\x00s\x00c\x00", "1", "script")
+
+	// A link anywhere in the leaf, but among its installed packages.
+	for _, link := range []string{"index.html", "public", "public/data", "design", "e2e/pages", "shared"} {
+		t.Run("a link: "+link, func(t *testing.T) {
+			t.Parallel()
+			dir := leaf(t, screenLeaf())
+			if err := os.MkdirAll(filepath.Dir(filepath.Join(dir, link)), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Symlink(filepath.Join(dir, "src", "data"), filepath.Join(dir, link)); err != nil {
+				t.Fatal(err)
+			}
+			code, out := checkBoundariesIn(t, check, dir)
+			oneFinding(t, code, out, link+":1: screen-model/link:")
+		})
+	}
+	t.Run("links of the installed packages pass", func(t *testing.T) {
+		t.Parallel()
+		files := screenLeaf()
+		files["node_modules/x/index.js"] = "eval(1);\n"
+		dir := leaf(t, files)
+		for _, link := range []string{"node_modules/y", "e2e-node_modules/node_modules"} {
+			if err := os.MkdirAll(filepath.Dir(filepath.Join(dir, link)), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Symlink(filepath.Join(dir, "node_modules", "x"), filepath.Join(dir, link)); err != nil {
+				t.Fatal(err)
+			}
+		}
+		code, out := checkBoundariesIn(t, check, dir)
+		if code != 0 {
+			t.Errorf("exit %d\n%s", code, out)
+		}
+	})
+
+	// What is no crossing.
+	passes("a comment is never code", map[string]string{
+		"src/components/notes.tsx": "// fetch(\"/api\"); eval(x); require(\"y\"); import(z); import.meta.glob(\"./*\")\n/* window[k] = \"/api\" */\nexport const A = () => <p>{/* new WebSocket(\"/api\") */}/api is where the data is</p>;\n",
+	})
+	passes("a name that is no global's", map[string]string{
+		"src/screens/home/screen.ts": "export interface Screen {\n  fetch: () => void;\n  require?: string;\n  sendBeacon(): void;\n  eval: number;\n}\nexport type S = { WebSocket: boolean; \"EventSource\": string };\n",
+		"src/components/names.tsx":   "type P = { screen: { fetch: () => void; eval: number }; socket?: WebSocket; load?: typeof fetch };\nexport const o = { fetch: 1, require: 2, eval() {} };\nexport class C { fetch() {} }\nexport const A = ({ screen }: P) => <p data-fetch=\"x\" onClick={screen.fetch}>{screen[\"eval\"]}{o.require}{window.location.href}{navigator.language}{document[\"title\"]}{window[0]}</p>;\n",
+		"src/components/paths.ts":    "export const a = \"api/x\";\nexport const b = \"/healthz\";\nexport const c = (x: string) => `${x}/api`;\n",
+	})
+	passes("the API client, hooks and data reach the network", map[string]string{
+		"src/lib/api.ts":                "export const u = \"/api\";\nexport const f = (r: Request) => globalThis.fetch(r);\nexport const g = (k: string) => window[k as never];\n",
+		"src/screens/home/send.hook.ts": "export const f = () => fetch(\"/api/x\");\nexport const s = () => new WebSocket(\"/api\");\n",
+		"src/data/send.ts":              "export const f = () => navigator.sendBeacon(\"/api/x\");\n",
+	})
+	passes("tests may do all of it", map[string]string{
+		"src/components/bad.test.tsx": "require(\"x\"); eval(\"1\"); fetch(\"/api\"); export const f = (n: string) => [import(n), import.meta.glob(\"./*\")];\n",
+		"src/test/all.js":             "eval(\"1\");\n",
+	})
+	passes("lib reads the design input", map[string]string{
+		"src/lib/design.ts":    "export const a = import.meta.glob<string>(\"../../design/logo/logo*.svg\", { eager: true, query: \"?url\", import: \"default\" });\nexport const b = import.meta.glob([\"/design/*.json\", \"!../../design/x.json\"]);\nexport const c = import.meta.env.BASE_URL;\n",
+		"src/lib/deep/more.ts": "export const a = import.meta.glob(\"../../../design/**/*.json\");\n",
+	})
+	passes("a page and public files with no script", map[string]string{
+		"index.html":         "<!doctype html>\n<!-- <script src=\"/x.js\"></script> onload -->\n<html lang=\"en\">\n  <head><title>Example Studio</title><style>p > a { margin: 0 }</style></head>\n  <body><div id=\"root\" data-on=\"x\"></div><a href=\"/about?q=javascript:\">x</a>\n    <script type=\"module\" src=\"/src/main.tsx\"></script>\n    <svg><path d=\"M0\"/></svg>\n  </body>\n</html>\n",
+		"public/logo.svg":    "<?xml version=\"1.0\"?>\n<!-- <script/> -->\n<svg><style><![CDATA[ <script> ]]></style></svg>\n",
+		"public/robots.txt":  "User-agent: *\n",
+		"public/data/a.json": "{}\n",
+		"package.json":       `{"name":"web"}`,
+	})
+
+	// The template as it is: nothing in it is a finding but the component that the example screen replaces (SM-T04).
+	t.Run("the template", func(t *testing.T) {
+		t.Parallel()
+		code, out := checkBoundariesIn(t, check, copyTemplate(t, "web"))
+		for _, finding := range boundaryFinding.FindAllString(out, -1) {
+			if !strings.HasPrefix(finding, "src/components/health-badge.tsx:") {
+				t.Errorf("a finding in the template: %s", finding)
+			}
+		}
+		if code > 1 || !strings.Contains(out, "screen model: ") {
+			t.Errorf("exit %d\n%s", code, out)
 		}
 	})
 }
