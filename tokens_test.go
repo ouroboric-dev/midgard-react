@@ -41,6 +41,7 @@ func tokens(t *testing.T, dir string, env ...string) (int, string) {
 }
 
 func TestTheTokenCheckFindsEveryKindOfLiteralWithItsFileAndLine(t *testing.T) {
+	t.Parallel()
 	// Each source holds one literal, on its second line.
 	cases := []struct{ name, file, body, rule string }{
 		{"a hex colour in CSS", "src/a.css", ".a {\n  color: #3a7;\n}\n", "colour"},
@@ -130,6 +131,7 @@ func TestTheTokenCheckFindsEveryKindOfLiteralWithItsFileAndLine(t *testing.T) {
 }
 
 func TestTheTokenCheckFollowsASourceFileOutOfTheSource(t *testing.T) {
+	t.Parallel()
 	for name, files := range map[string]map[string]string{
 		"a stylesheet imported by code":       {"src/main.ts": "import \"../styles/x.css\";\n", "styles/x.css": "a {\n  color: red;\n}\n"},
 		"a stylesheet imported by a sheet":    {"src/index.css": "@import \"../styles/x.css\" layer(components);\n", "styles/x.css": "a {\n  color: red;\n}\n"},
@@ -254,6 +256,7 @@ func TestTheTemplateAsScaffoldedPassesTheTokenCheck(t *testing.T) {
 }
 
 func TestTheDesignCopyIsTheRunsDesignInput(t *testing.T) {
+	t.Parallel()
 	const css = "design/reference/components.css"
 	remove := func(t *testing.T, path string) {
 		t.Helper()
@@ -328,6 +331,7 @@ func TestTheDesignCopyIsTheRunsDesignInput(t *testing.T) {
 
 // A finding of the check is a failure of its typed result, with the literal's file and line (spec §9.5).
 func TestAFindingOfTheTokenCheckHasItsLocation(t *testing.T) {
+	t.Parallel()
 	needPython(t)
 	conv := converterBin(t)
 	dir := uiLeaf(t, map[string]string{"src/a.css": ".a {\n  color: red;\n}\n"})

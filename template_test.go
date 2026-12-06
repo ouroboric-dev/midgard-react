@@ -50,6 +50,7 @@ func needPackages(t *testing.T, dir string) {
 }
 
 func TestTheWebTemplateBuildsAndPassesItsOwnChecks(t *testing.T) {
+	t.Parallel()
 	dir := copyTemplate(t, "web")
 	needPackages(t, dir)
 	for _, script := range []string{"typecheck", "lint", "test", "build"} {
@@ -72,6 +73,7 @@ func TestTheWebTemplateBuildsAndPassesItsOwnChecks(t *testing.T) {
 }
 
 func TestTheWebTemplateCarriesWhatARepoOfTheFactoryNeeds(t *testing.T) {
+	t.Parallel()
 	dir := copyTemplate(t, "web")
 	read := func(name string) string {
 		b, err := os.ReadFile(filepath.Join(dir, name))
@@ -121,6 +123,7 @@ func TestTheWebTemplateCarriesWhatARepoOfTheFactoryNeeds(t *testing.T) {
 // and of its hook; a route that only joins them; no component that calls the API; and the rung boundaries applies to
 // it and passes. The template's own tests run the example's tests (TestTheWebTemplateBuildsAndPassesItsOwnChecks).
 func TestTheTemplateAsScaffoldedKeepsTheScreenModel(t *testing.T) {
+	t.Parallel()
 	dir := copyTemplate(t, "web")
 	read := func(path string) string {
 		t.Helper()
@@ -201,6 +204,7 @@ func TestTheTemplateAsScaffoldedKeepsTheScreenModel(t *testing.T) {
 // image it finds the one beside it: boundariesImage). The template as scaffolded passes it and its own lint; a view
 // that calls fetch fails it with the file and the line.
 func TestTheProductsCIRunsTheBoundaryCheck(t *testing.T) {
+	t.Parallel()
 	const copied, run = ".github/screen-model/check.mjs", "node .github/screen-model/check.mjs"
 	dir := copyTemplate(t, "web")
 	source, err := os.ReadFile(filepath.Join("devcontainer", "screen-model", "check.mjs"))

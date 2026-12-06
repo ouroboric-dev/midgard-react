@@ -9,6 +9,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 )
@@ -38,14 +39,32 @@ func listening(port int) bool {
 	return true
 }
 
+// handedOut holds the ports freePort has given: tests run in parallel, and a port one test freed for its script
+// must not be given to another before the script binds it.
+var (
+	handedOutMu sync.Mutex
+	handedOut   = map[int]bool{}
+)
+
 func freePort(t *testing.T) int {
 	t.Helper()
-	ln, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
+	for range 100 {
+		ln, err := net.Listen("tcp", "127.0.0.1:0")
+		if err != nil {
+			t.Fatal(err)
+		}
+		port := ln.Addr().(*net.TCPAddr).Port
+		ln.Close()
+		handedOutMu.Lock()
+		taken := handedOut[port]
+		handedOut[port] = true
+		handedOutMu.Unlock()
+		if !taken {
+			return port
+		}
 	}
-	defer ln.Close()
-	return ln.Addr().(*net.TCPAddr).Port
+	t.Fatal("no free port that no test has been given")
+	return 0
 }
 
 // webE2ETools are the tools npm ci installs for the e2e scripts: vite serves the built app on the port after
@@ -61,6 +80,7 @@ func webE2ETools(bin string) map[string]string {
 }
 
 func TestE2EStartsAMockAndTheAppRunsPlaywrightAndStopsThem(t *testing.T) {
+	t.Parallel()
 	needPython(t)
 	mockPort, appPort := freePort(t), freePort(t)
 	env := []string{"YGG_MOCK_PORT=" + strconv.Itoa(mockPort), "YGG_APP_PORT=" + strconv.Itoa(appPort), "YGG_E2E_WAIT=5"}
@@ -115,6 +135,7 @@ func TestE2EStartsAMockAndTheAppRunsPlaywrightAndStopsThem(t *testing.T) {
 }
 
 func TestAcceptanceChecksTheAPIKeepsWhatTheWebCopyPromisesThenRunsBothAgainstEachOther(t *testing.T) {
+	t.Parallel()
 	needPython(t)
 	db, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
@@ -185,6 +206,7 @@ chmod +x "$out"
 }
 
 func TestAcceptanceOfAWebOnlyProductRunsTheWebAppAgainstItsOwnMock(t *testing.T) {
+	t.Parallel()
 	needPython(t)
 	// The database is not up and no API is built: a web-only product has neither.
 	apiPort, appPort := freePort(t), freePort(t)
@@ -264,6 +286,7 @@ exec python3 -m http.server "$PORT" --bind 127.0.0.1 >/dev/null 2>&1
 
 // The acceptance run gives the API every name of delta §9.4 and serves the web app with the baked serve.mjs.
 func TestAcceptanceGivesTheRuntime(t *testing.T) {
+	t.Parallel()
 	code, out, got := acceptRun(t)
 	if code != 0 {
 		t.Fatalf("exit %d\n%s", code, out)
@@ -315,6 +338,7 @@ func TestAcceptanceGivesTheRuntime(t *testing.T) {
 
 // The baked serve.mjs is the template's, byte for byte.
 func TestBakedServeIsTheTemplates(t *testing.T) {
+	t.Parallel()
 	baked, err := os.ReadFile(bakedPath("serve.mjs"))
 	if err != nil {
 		t.Fatal(err)
@@ -332,6 +356,7 @@ func TestBakedServeIsTheTemplates(t *testing.T) {
 // leaves it unset even when the caller's environment sets it, and so does the acceptance run of a product with
 // no API.
 func TestE2EStoreFlag(t *testing.T) {
+	t.Parallel()
 	code, out, got := acceptRun(t)
 	if code != 0 || !strings.Contains(got, "YGG_E2E_STORE=1") {
 		t.Errorf("accept: exit %d\n%s\n%s", code, out, got)

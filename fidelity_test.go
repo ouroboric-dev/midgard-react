@@ -42,6 +42,7 @@ func fidelityLeaf() map[string]string {
 }
 
 func TestFidelityBuildsWithTheBakedToolsAndWritesAFailureForEachDifference(t *testing.T) {
+	t.Parallel()
 	conv := converterBin(t)
 	lines := []string{"fidelity: button filled, state hover, light mode, 390px wide: filter: expected a, found b",
 		"fidelity: card bordered, state default, dark mode, 820px wide: padding-top: expected c, found d"}
@@ -109,6 +110,7 @@ func TestFidelityBuildsWithTheBakedToolsAndWritesAFailureForEachDifference(t *te
 // leaf with the template's theme and no design input fails, and only a leaf that has neither (made from a template
 // without a theme) has nothing to compare.
 func TestFidelityFailsClosed(t *testing.T) {
+	t.Parallel()
 	run := func(t *testing.T, dir string) (int, string, string) {
 		t.Helper()
 		bin := t.TempDir()
@@ -135,6 +137,7 @@ func TestFidelityFailsClosed(t *testing.T) {
 // The build runs code of the leaf (a postcss config, say). A reference page that is not the one the check started
 // with is a finding: the product cannot write what it is compared with while it is built.
 func TestFidelityRefusesAReferenceTheBuildRewrote(t *testing.T) {
+	t.Parallel()
 	needPython(t)
 	rewrite := `[ "$1" != build ] || { mkdir -p dist; echo "<html></html>" > dist/index.html; echo "mine" > design/reference/playground.html; }` + "\n"
 	for _, c := range []struct{ rung, prefix string }{{"web-fidelity.sh", ""}, {"accept-e2e.sh", "repos/web/"}} {
@@ -163,6 +166,7 @@ func TestFidelityRefusesAReferenceTheBuildRewrote(t *testing.T) {
 // At the merge gate: the acceptance run of a pointer move compares before any of the leaf's own specs run (they are
 // the leaf's code, and could rewrite the bundle), and fails when the product differs.
 func TestAcceptanceComparesTheStyleguideBeforeTheLeafsSpecs(t *testing.T) {
+	t.Parallel()
 	needPython(t)
 	run := func(t *testing.T, files map[string]string, env ...string) (int, string, string) {
 		t.Helper()
@@ -247,6 +251,7 @@ func edit(t *testing.T, dir, name, old, new string) {
 // The template's styleguide is what each fixture's reference page draws. The reference is only drawn: its scripts do
 // not run and it loads nothing.
 func TestFidelityPassesOnTheTemplate(t *testing.T) {
+	t.Parallel()
 	for _, input := range designInputs {
 		t.Run(filepath.Base(input), func(t *testing.T) {
 			dir := scaffolded(t, input)
@@ -334,6 +339,7 @@ var drifts = []struct {
 // A product that differs from the reference fails, with a finding for each difference. The product's own script
 // cannot answer for the browser, and a specimen hidden or left out is a finding.
 func TestFidelityReportsEveryDrift(t *testing.T) {
+	t.Parallel()
 	dir := scaffolded(t, designInputs[0])
 	var css strings.Builder
 	for _, d := range drifts {
@@ -463,10 +469,10 @@ export const kept: string = "error";`)
 // In the image the factory's copy of node comes first on PATH, with no packages beside it: the check takes its browser
 // library from the a11y project baked beside the checks, as the accessibility check does. No YGG_PLAYWRIGHT here.
 func TestFidelityFindsItsBrowserAsTheImageBakesIt(t *testing.T) {
-	t.Setenv("YGG_PLAYWRIGHT", "")
+	t.Parallel()
 	check := filepath.Join(filepath.Dir(a11yImage(t)), "web-fidelity.sh")
 	dir := scaffolded(t, designInputs[0])
-	code, out := runScript(t, check, dir, "")
+	code, out := runScript(t, check, dir, "", "YGG_PLAYWRIGHT=")
 	if strings.Contains(out, "Cannot find module") {
 		t.Fatalf("exit %d: the check does not find the baked library\n%.3000s", code, out)
 	}

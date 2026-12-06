@@ -20,6 +20,7 @@ var (
 )
 
 func TestTheStackImagesAreMadeOfPinnedInputsOnly(t *testing.T) {
+	t.Parallel()
 	raw, err := os.ReadFile(filepath.Join("devcontainer", "Containerfile"))
 	if err != nil {
 		t.Fatal(err)
@@ -67,6 +68,7 @@ func TestTheStackImagesAreMadeOfPinnedInputsOnly(t *testing.T) {
 }
 
 func TestPlaywrightsVersionIsTheTemplatesSoItsBrowsersMatch(t *testing.T) {
+	t.Parallel()
 	pkg, err := os.ReadFile(filepath.Join("templates", "web", "package.json"))
 	if err != nil {
 		t.Fatal(err)
@@ -82,6 +84,7 @@ func TestPlaywrightsVersionIsTheTemplatesSoItsBrowsersMatch(t *testing.T) {
 }
 
 func TestEveryCheckScriptIsExecutableAndStartsTheWayTheOthersDo(t *testing.T) {
+	t.Parallel()
 	entries, err := os.ReadDir(filepath.Join("devcontainer", "checks"))
 	if err != nil {
 		t.Fatal(err)
@@ -110,6 +113,7 @@ func TestEveryCheckScriptIsExecutableAndStartsTheWayTheOthersDo(t *testing.T) {
 const golang12610 = "docker.io/library/golang:1.26.10-bookworm@sha256:632dff7351799a5a9954a48dc06670ade72ee44e8c351cdc0e5a57af2fea21af"
 
 func TestTheGolangImagesAreGo12610BecauseOfGO20266809(t *testing.T) {
+	t.Parallel()
 	cf, err := os.ReadFile(filepath.Join("devcontainer", "Containerfile"))
 	if err != nil {
 		t.Fatal(err)

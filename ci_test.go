@@ -14,6 +14,7 @@ import (
 // The product's first commit carries its own CI. It runs the stack's own commands on the stack's own
 // image, so every value that belongs to the stack is read from the stack here, not written down twice.
 func TestTemplateCI(t *testing.T) {
+	t.Parallel()
 	read := func(p ...string) string {
 		t.Helper()
 		b, err := os.ReadFile(filepath.Join(p...))
@@ -181,6 +182,7 @@ func children(text string, keys ...string) []string {
 // A line counts only under its keys: `branches: [main]` under pull_request does not limit push, and
 // `contents: read` under env grants nothing.
 func TestMisplacedFindsALineUnderTheWrongKey(t *testing.T) {
+	t.Parallel()
 	b, err := os.ReadFile(filepath.Join("templates", "web", ".github", "workflows", "ci.yml"))
 	if err != nil {
 		t.Fatal(err)
