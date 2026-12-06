@@ -1539,3 +1539,77 @@ func TestBoundariesApplyOnlyToALeafWhoseMainHoldsTheMark(t *testing.T) {
 		}
 	})
 }
+
+// The build rung of the screens (RS-T07, spec §9.5): it builds the app, with the baked configs and the theme the
+// design makes, only when YGG_SCREENS lists a screen. With none listed it does nothing: not an install, not a build.
+func TestScreensBuildRunsOnlyForListedScreens(t *testing.T) {
+	files := map[string]string{"package.json": "{}", ".gitignore": "node_modules/\ndist/\n"}
+	run := func(t *testing.T, env ...string) (int, string, string) {
+		t.Helper()
+		bin := t.TempDir()
+		webTools(t, bin, map[string]string{"vite": ""})
+		dir := repo(t, files)
+		code, out := script(t, dir, bin, "web-screens-build.sh", env...)
+		if st := git(t, dir, "status", "--porcelain"); st != "" {
+			t.Errorf("the rung left the leaf changed:\n%s", st)
+		}
+		return code, out, calls(bin)
+	}
+
+	listed := `[{"id":"home","address":"/","states":[]}]`
+	code, out, got := run(t, "YGG_SCREENS="+listed)
+	if code != 0 {
+		t.Fatalf("a listed screen: exit %d\n%s", code, out)
+	}
+	if want := "npm ci --ignore-scripts --no-audit --no-fund\nvite build --config .ygg-vite.config.ts\n"; got != want {
+		t.Errorf("calls = %q, want %q", got, want)
+	}
+
+	for name, env := range map[string][]string{
+		"unset":         {"YGG_SCREENS="},
+		"empty list":    {"YGG_SCREENS=[]"},
+		"blanks":        {"YGG_SCREENS=  "},
+		"empty object":  {"YGG_SCREENS={}"},
+		"null":          {"YGG_SCREENS=null"},
+		"empty in list": {"YGG_SCREENS=[ ]"},
+	} {
+		if code, out, got := run(t, env...); code != 0 || got != "" {
+			t.Errorf("%s: exit %d, calls %q, want none\n%s", name, code, got, out)
+		}
+	}
+
+	// A build that fails fails the rung.
+	if code, out, _ := run(t, "YGG_SCREENS="+listed, "STUB_VITE_EXIT=1"); code == 0 {
+		t.Errorf("a failed build passed\n%s", out)
+	}
+}
+
+// The route listing and matching that web-a11y's probe uses is a library of its own (RS-T07), so the capture rung
+// can use it; the probe imports it and holds no copy.
+func TestTheRouteListIsALibraryThatTheA11yProbeImports(t *testing.T) {
+	node, err := exec.LookPath("node")
+	if err != nil {
+		t.Skip("no node")
+	}
+	lib, err := filepath.Abs(filepath.Join("devcontainer", "checks", "lib", "routes.mjs"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	prog := `import * as r from ` + strconv.Quote("file://"+lib) + `;
+const m = r.pattern("/posts/$id");
+const ok = m.match.test("/posts/7") && !m.match.test("/posts") && m.sample === "/posts/1" &&
+  r.pattern("/files/$").match.test("/files/a/b") && r.tidy("//a//b/") === "/a/b" &&
+  typeof r.keepRoutes === "function" && typeof r.htmlFiles === "function";
+console.log(ok ? "ok" : "bad");`
+	out, err := exec.Command(node, "--input-type=module", "-e", prog).CombinedOutput()
+	if err != nil || strings.TrimSpace(string(out)) != "ok" {
+		t.Fatalf("routes.mjs: %v\n%s", err, out)
+	}
+	probe, err := os.ReadFile(filepath.Join("devcontainer", "checks", "lib", "a11y.mjs"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(probe), `from "./routes.mjs"`) || strings.Contains(string(probe), "function pattern(") || strings.Contains(string(probe), "function keepRoutes(") {
+		t.Error("a11y.mjs does not take the route list from routes.mjs")
+	}
+}
