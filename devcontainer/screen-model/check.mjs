@@ -1,5 +1,6 @@
 // check.mjs holds a web leaf to the screen model (spec §9.4, §9.5), run in the leaf's top folder:
-//   node check.mjs    the findings on stdout, one a line as "file:line: screen-model/<rule>: message"; exit 1 with any
+//   node check.mjs [--json FILE]    the findings on stdout, one a line as "file:line: screen-model/<rule>: message",
+//                                   and in FILE as an ESLint JSON report; exit 1 with any
 // Every script of src/ is in one zone by its path, and a zone imports only what the import table below gives it:
 //   zone        a script of src/ is none, or one of the zones of zoneOf
 //   import      an import of the product that the table refuses
@@ -555,12 +556,21 @@ function outside(dir) {
   }
 }
 
+const [flag, report] = process.argv.slice(2);
+
 outside(".");
 if (stat("src")?.isDirectory()) walk("src");
 else add("src", 1, "zone", "there is no folder src/ to check");
 
 const findings = [...found.values()].sort((a, b) => a.file.localeCompare(b.file, "en") || a.line - b.line || a.rule.localeCompare(b.rule, "en"));
 for (const f of findings) console.log(`${f.file}:${f.line}: ${f.rule}: ${f.message}`);
+if (flag === "--json") {
+  const doc = [...Map.groupBy(findings, (f) => f.file)].map(([file, list]) => ({
+    filePath: path.join(leaf, file),
+    messages: list.map((f) => ({ ruleId: f.rule, severity: 2, message: f.message, line: f.line, column: 1 })),
+  }));
+  fs.writeFileSync(report, JSON.stringify(doc));
+}
 if (findings.length) {
   console.log(`screen model: ${findings.length} finding(s)`);
   process.exitCode = 1;

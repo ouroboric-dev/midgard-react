@@ -42,6 +42,13 @@ RUN npm ci --prefix /opt/ygg/a11y --ignore-scripts --no-audit --no-fund \
  && npm cache clean --force \
  && chmod -R a+rX,go-w /opt/ygg/a11y
 
+# The screen model's checker and its parser, TypeScript at the template's version, exactly as its lock file says,
+# apart from any leaf: web-boundaries.sh runs it from here, and Node finds the parser beside it.
+COPY screen-model/ /opt/ygg/screen-model/
+RUN npm ci --prefix /opt/ygg/screen-model --ignore-scripts --no-audit --no-fund \
+ && npm cache clean --force \
+ && chmod -R a+rX,go-w /opt/ygg/screen-model
+
 # The ladder's scripts. Root owns them and nobody else may write: the agent runs as the operator's own
 # user, so it can run a check and cannot weaken it.
 COPY checks/ /opt/ygg/checks/

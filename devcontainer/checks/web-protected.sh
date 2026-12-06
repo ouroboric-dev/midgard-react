@@ -3,7 +3,8 @@
 # The files that configure the checks of a product are protected: the dev container, the CI, the lint, licence
 # and base-CI configuration, and the web tool configuration (.npmrc, ESLint, TypeScript, Vite, Vitest,
 # Playwright). The list is protected-common beside this script (the same file in every build realm) plus the
-# web names below (and the theme generator, theme.mjs, and the base components' recipes). A task's change to one is
+# web names below (and the theme generator, theme.mjs, the base components' recipes and the screen model's mark,
+# screen-model.md). A task's change to one is
 # refused, against the commit the task started from (main): added,
 # changed, deleted, moved, swapped for a symlink (a type change), not added to git yet, or hidden by .gitignore.
 # The rungs read none of the leaf's tool configs (they run copies baked into the image, web-configs.sh), so a
@@ -57,6 +58,8 @@ roots+=('theme.mjs')
 # The base components' recipes hold the recipes' own numbers, which no token names: the factory's, as the design input's
 # reference draws them. A component of the product's own gets its recipe in a stylesheet of its own.
 roots+=('src/components/ui/recipes.css')
+# The mark of the screen model: web-boundaries.sh checks the leaves whose main holds it, so no task adds it either.
+roots+=('screen-model.md')
 # The root .npmrc is named plain as well as by the glob below: the plain pathspec also matches a folder of that name.
 roots+=('.npmrc')
 globs+=(':(glob)**/.npmrc' ':(glob)**/eslint.config.*' ':(glob)**/.eslintrc*' ':(glob)**/tsconfig*.json'

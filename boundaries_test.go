@@ -753,6 +753,45 @@ func TestNoCommentOrConfigOfTheLeafTurnsTheBoundariesOff(t *testing.T) {
 	})
 }
 
+// The image holds the checker's project where only root writes, installed as its lock file says with no package
+// script run, and the project passes the realm's dependency policy and npm's audit.
+func TestTheCheckersProjectIsBakedIntoTheImageAndPassesTheDependencyPolicy(t *testing.T) {
+	cf, err := os.ReadFile(filepath.Join("devcontainer", "Containerfile"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	web, _, ok := strings.Cut(string(cf), "FROM web AS acceptance")
+	if !ok {
+		t.Fatal("the Containerfile has no acceptance stage")
+	}
+	want := "COPY screen-model/ /opt/ygg/screen-model/\n" +
+		"RUN npm ci --prefix /opt/ygg/screen-model --ignore-scripts --no-audit --no-fund \\\n" +
+		" && npm cache clean --force \\\n" +
+		" && chmod -R a+rX,go-w /opt/ygg/screen-model\n"
+	if !strings.Contains(web, want) {
+		t.Errorf("the web stage of the Containerfile lacks:\n%s", want)
+	}
+	if strings.Contains(web, "--chown") || strings.Contains(web, "\nUSER ") {
+		t.Error("the web stage gives a file to another user than root")
+	}
+	checker, err := filepath.Abs(filepath.Join("devcontainer", "checks", "lib", "webdeps.mjs"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	needNode(t)
+	dir := filepath.Join("devcontainer", "screen-model")
+	if out, err := inDir(t, dir, "node", checker, "check", bakedPath("deps-policy.json")); err != nil {
+		t.Errorf("the dependency policy: %v\n%s", err, out)
+	}
+	// npm audit reads the lock file only and writes nothing into the build context.
+	if out, err := inDir(t, dir, "npm", "audit", "--package-lock-only", "--audit-level=high"); err != nil {
+		if os.Getenv("YGG_REQUIRE_TEMPLATES") == "" {
+			skipOffline(t, out)
+		}
+		t.Errorf("npm audit of the checker's project: %v\n%s", err, out)
+	}
+}
+
 // The checker's project is one package, the TypeScript that the template pins, from the same artifact.
 func TestTheCheckersProjectHoldsTheTemplatesParserAlone(t *testing.T) {
 	read := func(into any, parts ...string) {

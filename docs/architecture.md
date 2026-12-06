@@ -42,7 +42,8 @@ change proposal `2026-10-17-realm-leaf-naming`).
   `web-unit`, `web-tdd` (new tests fail on the commit the task started from), `web-contract`, `web-deps` (the
   dependency policy of `config/deps-policy.json`: pinned minor lines, minimum patched versions, then the
   audits the policy names), `web-security`, `web-e2e` (Playwright against the built app and a Prism mock of the
-  contract) and `web-a11y` (below) make the leaf's ladder.
+  contract), `web-a11y` (below) and, first, the UI checks `web-tokens` and `web-boundaries` (below) make the
+  leaf's ladder.
   `accept-e2e` is the acceptance run: on a snapshot of the project it checks the API still keeps what the
   web app's copy of the contract promises (the copy may lag; the API may not break it), builds and starts
   the API against Postgres and the sandbox's SeaweedFS (the service `s3`; `YGG_S3_ENDPOINT` moves it) with the
@@ -54,9 +55,9 @@ change proposal `2026-10-17-realm-leaf-naming`).
   pathspec a line: the CI and dev container (`.github/`, `.devcontainer/`), `.pre-commit-config.yaml`, the
   markdown, YAML, shell and secret-scan configs, and the licensing files. `web-protected.sh`, the first step of
   every rung, adds the web names (`.npmrc`, `eslint.config.*`, `.eslintrc*`, `tsconfig*.json`, `vite.config.*`,
-  `vitest.config.*`, `vitest.workspace.*`, `playwright.config.*`, the theme generator `theme.mjs` and the base
-  components' `src/components/ui/recipes.css`) and refuses a task's change to any of them:
-  added, changed, deleted, moved, swapped for a symlink, untracked or ignored by `.gitignore`, against `main`.
+  `vitest.config.*`, `vitest.workspace.*`, `playwright.config.*`, the theme generator `theme.mjs`, the base
+  components' `src/components/ui/recipes.css` and the screen model's mark `screen-model.md`) and refuses a task's
+  change to any of them: added, changed, deleted, moved, swapped for a symlink, untracked or ignored by `.gitignore`, against `main`.
   `main` is the branch: a tag or another ref called `main` does not count. The `**/` entries skip
   `node_modules/`, where installed packages keep config files of their own, in the listing of untracked files
   only: a tracked file there is a change. The root-anchored entries (`.github/`, `.devcontainer/`, `.reuse/`,
@@ -105,9 +106,16 @@ change proposal `2026-10-17-realm-leaf-naming`).
   light or dark; no page links to it. Each specimen carries `data-component`, `data-variant`, `data-state` (and
   `data-tone` on a message); inner parts carry `data-part`. A `data-state` of `hover`, `active` or `focus` draws as
   the pseudo-class does.
-- The screen model's checker, `devcontainer/screen-model/check.mjs` (spec §9.4, §9.5; no rung of the ladder yet, and
-  not yet in the image): run in a leaf's top folder, it places every script of `src/` in a zone by its path (screen
-  type, hook, view, component, `lib`, API client, schema, `data`, wiring, test) and judges each import, in every
+- The screen boundaries (`web-boundaries`, the rung `boundaries`, per task, after `tokens`; spec §9.5, UI checks):
+  it applies to a leaf whose commit the task started from (`main`) holds `screen-model.md` at its root, in any form,
+  and passes any other, saying why; the working tree and a `main` that moved since do not decide. With no `main`, a
+  failing `git` or a checker that dies, it fails. `web-protected.sh` refuses a task that adds, changes, deletes or
+  links the file, in every web leaf. The rung installs nothing, runs nothing of the leaf and creates nothing in it:
+  it runs the checker below from the image, where `devcontainer/screen-model/` is copied to `/opt/ygg/screen-model`
+  (root's, installed as its lock file says, with package scripts off), and makes its typed result from the checker's
+  `--json` report. The web template holds no `screen-model.md` yet, so no new leaf is checked until it does.
+- The screen model's checker, `devcontainer/screen-model/check.mjs` (spec §9.4, §9.5): run in a leaf's top folder,
+  it places every script of `src/` in a zone by its path (screen type, hook, view, component, `lib`, API client, schema, `data`, wiring, test) and judges each import, in every
   written form, against the zones' import table and the presentation list of packages; a screen type holds only
   types. It also refuses the ways around: the network's globals and `/api` strings in a screen type, a view, a
   component, `lib` and wiring; `eval`, `require` and an `import()` with no literal address; `import.meta.glob` but
