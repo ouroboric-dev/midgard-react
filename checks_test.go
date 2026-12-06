@@ -11,6 +11,8 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/ouroboric-dev/gungnir/schema"
 )
 
 // The scripts of devcontainer/checks are baked into the stack image and run in a leaf. These tests run them
@@ -831,16 +833,16 @@ func packRungs(t *testing.T) []string {
 const refusal = "this task changes files the checks rely on"
 
 // wentOn says that a rung passed its protected step and carried on: it installed (npm ci), or for web-deps
-// printed the policy header that comes before its install, or for web-tokens, which installs nothing, the header
-// of its own first step.
+// printed the policy header that comes before its install, or for web-tokens and web-boundaries, which install
+// nothing, the header of their own first step.
 func wentOn(out string, bin string) bool {
-	return strings.Contains(calls(bin), "npm ci") || strings.Contains(out, "== dependency policy") || strings.Contains(out, "== design copy and token use")
+	return strings.Contains(calls(bin), "npm ci") || strings.Contains(out, "== dependency policy") || strings.Contains(out, "== design copy and token use") || strings.Contains(out, "== screen boundaries")
 }
 
 // webProtected are the names the web realm adds to the shared list (protected-common).
 var webProtected = []string{":(glob)**/.npmrc", ":(glob)**/eslint.config.*", ":(glob)**/.eslintrc*", ":(glob)**/tsconfig*.json",
 	":(glob)**/vite.config.*", ":(glob)**/vitest.config.*", ":(glob)**/vitest.workspace.*", ":(glob)**/playwright.config.*", "theme.mjs",
-	"src/components/ui/recipes.css"}
+	"src/components/ui/recipes.css", "screen-model.md"}
 
 // commonProtected is what protected-common must name. The test reads the file for the cases, so this list is what
 // stops a line taken out of the file from taking its cases with it.
@@ -1081,7 +1083,7 @@ func TestEveryRungRefusesAChangeToAProtectedFile(t *testing.T) {
 	// The names a task is allowed to add look like protected ones and are not, and neither are the config files
 	// of the packages installed in the leaf's own node_modules.
 	for _, rung := range rungs {
-		for _, path := range []string{"docs/licensing.md", "src/license.ts", "LICENSE.md", "src/vite-env.d.ts", "src/eslint-rules.ts", "src/tsconfig-notes.md", "node_modules/p/x.license", "node_modules/p/.markdownlint.json"} {
+		for _, path := range []string{"docs/licensing.md", "docs/screen-model.md", "screen-model.mdx", "src/license.ts", "LICENSE.md", "src/vite-env.d.ts", "src/eslint-rules.ts", "src/tsconfig-notes.md", "node_modules/p/x.license", "node_modules/p/.markdownlint.json"} {
 			t.Run(rung+" "+path+" passes", func(t *testing.T) {
 				t.Parallel()
 				dir := repo(t, protectedStart)
@@ -1317,4 +1319,221 @@ func TestProtectedFailsWhenOnlyLsFilesFails(t *testing.T) {
 	if code == 0 || !strings.Contains(out, "git failed") || !strings.Contains(out, "ls-files") {
 		t.Errorf("exit %d\n%s", code, out)
 	}
+}
+
+// boundariesImage lays devcontainer/checks and the checker's project out as the image does, installs the project's
+// package unless bare, and returns the path of web-boundaries.sh there. The source tree is the stack's build context,
+// so nothing is installed into it.
+func boundariesImage(t *testing.T, bare bool) string {
+	t.Helper()
+	needNode(t)
+	root := t.TempDir()
+	for _, dir := range []string{"checks", "screen-model"} {
+		if err := os.CopyFS(filepath.Join(root, dir), os.DirFS(filepath.Join("devcontainer", dir))); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if !bare {
+		needPackages(t, filepath.Join(root, "screen-model"))
+	}
+	return filepath.Join(root, "checks", "web-boundaries.sh")
+}
+
+// todaysTemplate is a leaf made from the web template as it was before the screen model: with no mark, and with a
+// component that calls the API. It is committed on main, and the work goes on a branch.
+func todaysTemplate(t *testing.T, mark bool) string {
+	t.Helper()
+	dir := copyTemplate(t, "web")
+	if err := os.Remove(filepath.Join(dir, "screen-model.md")); err != nil && !os.IsNotExist(err) {
+		t.Fatal(err)
+	}
+	if mark {
+		put(t, dir, map[string]string{"screen-model.md": "# The screen model\n"})
+	}
+	git(t, dir, "init", "-q", "-b", "main")
+	git(t, dir, "add", "-A", "-f")
+	git(t, dir, "commit", "-q", "-m", "start")
+	git(t, dir, "switch", "-q", "-c", "work")
+	return dir
+}
+
+// The rung boundaries (spec §9.5, UI checks) applies to a leaf whose commit the task started from holds
+// screen-model.md at its root, and passes, saying why, for any other. A task cannot switch it on or off: every web
+// leaf protects that file.
+func TestBoundariesApplyOnlyToALeafWhoseMainHoldsTheMark(t *testing.T) {
+	rung := boundariesImage(t, false)
+	conv := converterBin(t)
+	run := func(t *testing.T, rung, dir string, env ...string) (int, string, schema.CheckResult) {
+		t.Helper()
+		result := filepath.Join(t.TempDir(), "result.json")
+		before := git(t, dir, "status", "--porcelain", "--ignored")
+		code, out := runScript(t, rung, dir, "", append([]string{"YGG_CHECK_RESULT=" + result, "PATH=" + conv + ":" + os.Getenv("PATH")}, env...)...)
+		if after := git(t, dir, "status", "--porcelain", "--ignored"); after != before {
+			t.Errorf("the check changed the leaf:\n%s\nwas:\n%s", after, before)
+		}
+		b, err := os.ReadFile(result)
+		if err != nil {
+			t.Fatalf("no result: %v (exit %d)\n%s", err, code, out)
+		}
+		r, err := schema.Decode[schema.CheckResult](schema.ContractCheck, b)
+		if err != nil {
+			t.Fatalf("the result is not a valid ygg.check/v1: %v\n%s", err, b)
+		}
+		if r.Check != "web-boundaries" || r.ExitCode != code || r.Passed != (code == 0) {
+			t.Errorf("result = check %q passed %v exit %d, the script exited %d\n%s", r.Check, r.Passed, r.ExitCode, code, b)
+		}
+		return code, out, r
+	}
+	refused := func(t *testing.T, code int, out string, r schema.CheckResult) {
+		t.Helper()
+		if code == 0 || !strings.Contains(out, refusal) || !strings.Contains(out, "\n  screen-model.md\n") || strings.Contains(out, "== screen boundaries") ||
+			len(r.Failures) != 1 || r.Failures[0].Kind != "policy" || !strings.Contains(r.Failures[0].Message, "screen-model.md") {
+			t.Errorf("exit %d, failures %+v, want the one refusal of screen-model.md\n%s", code, r.Failures, out)
+		}
+	}
+	// A view that calls fetch, on its second line.
+	crossing := map[string]string{"src/screens/home/view.tsx": "export const HomeView = () => <p />;\nexport const load = () => fetch(\"x\");\n"}
+	found := func(t *testing.T, code int, out string, r schema.CheckResult) {
+		t.Helper()
+		const at = "src/screens/home/view.tsx:2"
+		if code == 0 || !strings.Contains(out, at+": screen-model/global: ") {
+			t.Errorf("exit %d, want the finding at %s\n%s", code, at, out)
+		}
+		for _, f := range r.Failures {
+			if strings.HasPrefix(f.Location, at) && strings.Contains(f.Message+f.Test, "screen-model/global") {
+				return
+			}
+		}
+		t.Errorf("no typed failure at %s of the rule screen-model/global: %+v", at, r.Failures)
+	}
+
+	t.Run("a leaf from today's template", func(t *testing.T) {
+		dir := todaysTemplate(t, false)
+		put(t, dir, crossing)
+		code, out, r := run(t, rung, dir)
+		if code != 0 || len(r.Failures) != 0 || !strings.Contains(out, "the leaf was not made with the screen model") || !strings.Contains(out, "screen-model.md") || strings.Contains(out, "screen-model/") {
+			t.Errorf("exit %d, want a pass that says why, and no finding\n%s", code, out)
+		}
+	})
+	t.Run("a task that deletes the mark", func(t *testing.T) {
+		for _, committed := range []bool{true, false} {
+			dir := todaysTemplate(t, true)
+			put(t, dir, crossing)
+			if err := os.Remove(filepath.Join(dir, "screen-model.md")); err != nil {
+				t.Fatal(err)
+			}
+			if committed {
+				git(t, dir, "add", "-A")
+				git(t, dir, "commit", "-q", "-m", "work")
+			}
+			code, out, r := run(t, rung, dir)
+			refused(t, code, out, r)
+		}
+	})
+	t.Run("a task that adds the mark", func(t *testing.T) {
+		for _, committed := range []bool{true, false} {
+			dir := todaysTemplate(t, false)
+			put(t, dir, map[string]string{"screen-model.md": "# mine\n"})
+			if committed {
+				git(t, dir, "add", "-A")
+				git(t, dir, "commit", "-q", "-m", "work")
+			}
+			code, out, r := run(t, rung, dir)
+			refused(t, code, out, r)
+		}
+	})
+	t.Run("no main", func(t *testing.T) {
+		for _, mark := range []bool{true, false} {
+			dir := todaysTemplate(t, mark)
+			git(t, dir, "branch", "-q", "-D", "main")
+			code, out, r := run(t, rung, dir)
+			if code == 0 || !strings.Contains(out, "no main") || len(r.Failures) == 0 || strings.Contains(out, "not made with the screen model") {
+				t.Errorf("mark %v: exit %d, want a failure that says there is no main\n%s", mark, code, out)
+			}
+		}
+	})
+
+	marked := map[string]string{"package.json": "{}", ".gitignore": "node_modules/\n", "screen-model.md": "# The screen model\n",
+		"src/screens/home/view.tsx": "export const HomeView = () => <p />;\n"}
+	t.Run("a leaf with the mark that crosses no line", func(t *testing.T) {
+		code, out, r := run(t, rung, repo(t, marked))
+		if code != 0 || len(r.Failures) != 0 || !strings.Contains(out, "screen model: ok") {
+			t.Errorf("exit %d\n%s", code, out)
+		}
+	})
+	t.Run("a leaf with the mark and a crossing", func(t *testing.T) {
+		dir := repo(t, marked)
+		work(t, dir, crossing)
+		code, out, r := run(t, rung, dir)
+		found(t, code, out, r)
+		// Run by hand, with no result to write, it says the same.
+		if code, out := runScript(t, rung, dir, "", "YGG_CHECK_RESULT="); code != 1 || !strings.Contains(out, "src/screens/home/view.tsx:2: screen-model/global: ") {
+			t.Errorf("untyped: exit %d\n%s", code, out)
+		}
+	})
+	// The mark counts as the commit holds it: a link or a folder of that name does not turn the check off.
+	t.Run("a mark that is a link on main", func(t *testing.T) {
+		files := maps.Clone(marked)
+		delete(files, "screen-model.md")
+		dir := leaf(t, files)
+		if err := os.Symlink("package.json", filepath.Join(dir, "screen-model.md")); err != nil {
+			t.Fatal(err)
+		}
+		git(t, dir, "init", "-q", "-b", "main")
+		git(t, dir, "add", "-A")
+		git(t, dir, "commit", "-q", "-m", "start")
+		code, out, _ := run(t, rung, dir)
+		if code == 0 || !strings.Contains(out, "screen-model.md:1: screen-model/link: ") {
+			t.Errorf("exit %d, want the check to apply\n%s", code, out)
+		}
+	})
+	// A mark of the branch main, not of the task's HEAD, a tag or the working tree, decides.
+	t.Run("the mark is read at the commit the task started from", func(t *testing.T) {
+		dir := repo(t, marked)
+		work(t, dir, crossing)
+		// main moves on without the mark, after the task started.
+		git(t, dir, "switch", "-q", "main")
+		git(t, dir, "rm", "-q", "screen-model.md")
+		git(t, dir, "commit", "-q", "-m", "later")
+		git(t, dir, "switch", "-q", "work")
+		code, out, r := run(t, rung, dir)
+		found(t, code, out, r)
+	})
+	// The git pathspec variables of the environment change nothing, as in the protected step.
+	t.Run("git pathspec variables", func(t *testing.T) {
+		for _, v := range []string{"GIT_LITERAL_PATHSPECS", "GIT_GLOB_PATHSPECS", "GIT_NOGLOB_PATHSPECS", "GIT_ICASE_PATHSPECS"} {
+			dir := repo(t, marked)
+			work(t, dir, crossing)
+			code, out, r := run(t, rung, dir, v+"=1")
+			found(t, code, out, r)
+		}
+	})
+	t.Run("git cannot read the commit", func(t *testing.T) {
+		real, err := exec.LookPath("git")
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, mark := range []bool{true, false} {
+			files := maps.Clone(marked)
+			if !mark {
+				delete(files, "screen-model.md")
+			}
+			dir := repo(t, files)
+			bin := t.TempDir()
+			stub(t, bin, "git", "case \" $* \" in *\" ls-tree \"*) echo 'fatal: broken' >&2; exit 128;; esac\nexec "+real+" \"$@\"\n")
+			code, out, r := run(t, rung, dir, "PATH="+bin+":"+conv+":"+os.Getenv("PATH"))
+			if code == 0 || len(r.Failures) == 0 || strings.Contains(out, "not made with the screen model") {
+				t.Errorf("mark %v: exit %d, want a failure\n%s", mark, code, out)
+			}
+		}
+	})
+	// A checker that dies (here, its parser is not installed) exits as one with findings does, and says none: the
+	// rung fails, and its result says the check could not do its work.
+	t.Run("a checker that crashes", func(t *testing.T) {
+		dir := repo(t, marked)
+		code, out, r := run(t, boundariesImage(t, true), dir)
+		if code == 0 || len(r.Failures) != 1 || r.Failures[0].Kind != "other" || !strings.Contains(r.Failures[0].Message, "wrote no machine output") || strings.Contains(out, "screen model: ok") {
+			t.Errorf("exit %d, failures %+v\n%s", code, r.Failures, out)
+		}
+	})
 }
