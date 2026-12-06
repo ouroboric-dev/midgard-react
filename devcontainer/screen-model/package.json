@@ -1,0 +1,9 @@
+{
+  "name": "ygg-screen-model",
+  "version": "0.0.0",
+  "private": true,
+  "license": "AGPL-3.0-only",
+  "dependencies": {
+    "typescript": "5.9.3"
+  }
+}

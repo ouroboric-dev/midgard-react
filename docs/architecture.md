@@ -105,6 +105,14 @@ change proposal `2026-10-17-realm-leaf-naming`).
   light or dark; no page links to it. Each specimen carries `data-component`, `data-variant`, `data-state` (and
   `data-tone` on a message); inner parts carry `data-part`. A `data-state` of `hover`, `active` or `focus` draws as
   the pseudo-class does.
+- The screen model's checker, `devcontainer/screen-model/check.mjs` (spec §9.4, §9.5; no rung of the ladder yet, and
+  not yet in the image): run in a leaf's top folder, it places every script of `src/` in a zone by its path (screen
+  type, hook, view, component, `lib`, API client, schema, `data`, wiring, test) and judges each import, in every
+  written form, against the zones' import table and the presentation list of packages; a screen type holds only
+  types. A finding is `file:line: screen-model/<rule>`. It parses each script with TypeScript, the one package of its
+  own project (the template's version, with its lock file), found from the checker's folder; it runs nothing of the
+  leaf and reads no setting of it, so the alias `@/` and the lists are in the checker. What it cannot follow to a file
+  or a package is a finding.
 - The UI checks (spec §9.5): `web-tokens.sh` (the check `tokens`, first in the ladder) installs nothing and runs
   nothing of the leaf; its reader is `devcontainer/checks/lib/tokens.mjs` (Node's standard library). Design copy:
   the sha256 of `design/`, computed as Odin computes it, must be the one Odin gives in `YGG_DESIGN_SHA256` from the
