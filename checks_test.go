@@ -1717,7 +1717,7 @@ body{margin:0;min-height:500px}
 .s{float:left;width:100px;height:100px;background:#888}
 .i{float:left;width:50px;height:50px;display:block}
 </style></head><body><main id="m"></main><script>
-window.__TSR_ROUTER__ = { basepath: "", routesByPath: { "/": {}, "/galleries/$id": {}, "/old": {}, "/new": {}, "/tall": {}, "/leak": {}, "/hang": {}, "/boom": {} } };
+window.__TSR_ROUTER__ = { basepath: "", routesByPath: { "/": {}, "/galleries/$id": {}, "/old": {}, "/new": {}, "/tall": {}, "/leak": {}, "/hang": {}, "/boom": {}, "/settings": {}, "/account": {}, "/vault": {}, "/login": {} } };
 const p = location.pathname, m = document.getElementById("m");
 const colour = (s) => (s === 200 ? "#0a0" : s === 410 ? "#f80" : "#e00");
 function block(url, id) {
@@ -1738,6 +1738,14 @@ else if (p === "/leak") {
   const f = document.createElement("iframe"); f.src = L + "/frame"; document.body.appendChild(f);
 }
 else if (p === "/hang") { while (true) {} }
+else if (p === "/settings" || p === "/account" || p === "/vault") {
+  // The guards read the browser: a key of localStorage, a cookie, and a name that the realm does not prepare.
+  const ok = p === "/settings" ? localStorage.getItem("session") === "sample"
+    : p === "/account" ? document.cookie.split("; ").includes("session=sample")
+    : localStorage.getItem("token") !== null;
+  if (ok) { const d = document.createElement("div"); d.className = "s"; d.id = "in"; d.style.background = "#0a0"; m.appendChild(d); }
+  else location.replace("/login?next=" + p);
+}
 </script></body></html>
 `
 }
@@ -1980,6 +1988,38 @@ func TestScreensArePhotographedInBothModesBesideThePrototype(t *testing.T) {
 		}
 		if strings.Contains(out, screensName("moved", "", "dark", 820, "prototype")+": screen moved | state none | dark | 820px | prototype | address") {
 			t.Error("a prototype's caption names a redirect")
+		}
+	})
+
+	// RS-T19 (spec §9.5): before it loads a view, the rung writes a fixed sample session and nothing else: localStorage
+	// `session` = `sample` and the cookie `session=sample`. A guard that reads either shows the screen (a green block);
+	// a guard that needs another name still redirects to the sign-in page, and the caption says so.
+	t.Run("the prepared session", func(t *testing.T) {
+		dir, bin := screensLeaf(t, 1)
+		views := []screensView{
+			{ID: "settings", Address: "/settings", Prototype: "home.html"},
+			{ID: "account", Address: "/account", Prototype: "home.html"},
+			{ID: "vault", Address: "/vault", Prototype: "home.html"},
+		}
+		code, out, captures, r := runScreens(t, check, dir, bin, views)
+		if code != 0 || !r.Passed {
+			t.Fatalf("exit %d\n%s\n%s", code, messages(r), out)
+		}
+		for _, id := range []string{"settings", "account"} {
+			name := screensName(id, "", "light", 1280, "built")
+			if got := pixel(readPicture(t, captures, name), 50, 32+50); got != [3]uint8{0, 170, 0} {
+				t.Errorf("%s: block %v, want green: the screen was not photographed signed in", name, got)
+			}
+			if strings.Contains(out, "screens: wrote "+name+": screen "+id+" | state none | light | 1280px | built | address") {
+				t.Errorf("%s: the caption shows a redirect", name)
+			}
+		}
+		name := screensName("vault", "", "light", 1280, "built")
+		if got := pixel(readPicture(t, captures, name), 50, 32+50); got == [3]uint8{0, 170, 0} {
+			t.Errorf("%s: a guard on another name showed the screen", name)
+		}
+		if want := "screens: wrote " + name + ": screen vault | state none | light | 1280px | built | address /vault, shown at /login?next=/vault"; !strings.Contains(out, want) {
+			t.Errorf("the log lacks %q:\n%s", want, out)
 		}
 	})
 

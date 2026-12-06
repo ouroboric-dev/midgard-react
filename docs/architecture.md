@@ -128,7 +128,10 @@ change proposal `2026-10-17-realm-leaf-naming`).
   `<screen>.<state or _>.<mode>.<width>.<built or prototype>.png`: the full page, cut at 1600 pixels, under a caption
   of 32 pixels that a page of its own draws (screen, state, mode, width, side; both paths when the app led elsewhere;
   the count of errors the page raised). A state's answer is asked of Prism with a `Prefer: code=` header on that
-  method and path only. The browser loads the app's origin only: an image the build does not hold, or from another
+  method and path only. Before a built view loads, the capture writes a fixed sample session and nothing else:
+  `localStorage` key `session` with the value `sample` (`addInitScript`) and the cookie `session=sample` on the app's
+  origin (`addCookies`). The names are constants of the check, never read from the leaf's packages; a guard that reads
+  another name still redirects, and the caption says so. The prototype gets no session. The browser loads the app's origin only: an image the build does not hold, or from another
   origin, is a grey placeholder, every other request and every socket is refused, downloads and service workers are
   off, and the prototype loads with scripts off. An address that matches no route of the router, a page that does not
   settle in 20 seconds, a prototype that is missing, a picture over 2 MiB or pictures over 18 MiB are findings; the run
