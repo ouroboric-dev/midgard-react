@@ -47,6 +47,7 @@ func messages(r schema.CheckResult) string {
 // with the baked server in front of a mock of the contract, and hands the browser's findings to the result. A
 // stand-in plays the browser here.
 func TestA11yBuildsServesAndTurnsEveryFindingIntoAFailure(t *testing.T) {
+	t.Parallel()
 	needPython(t)
 	conv := converterBin(t)
 	node, err := exec.LookPath("node")
@@ -149,6 +150,7 @@ exec `+node+` "$@"
 // pinned, it passes the realm's dependency policy, npm audit finds nothing in it, and its Playwright is the
 // template's, whose browsers the image holds.
 func TestA11ysPackagesArePinnedPolicyCleanAndBakedIntoTheImage(t *testing.T) {
+	t.Parallel()
 	read := func(parts ...string) string {
 		t.Helper()
 		b, err := os.ReadFile(filepath.Join(parts...))
@@ -241,6 +243,7 @@ func realA11y(t *testing.T, check, dir string) (int, string, schema.CheckResult)
 
 // The template as a product starts, with either fixture design, has no violation on any route in either mode.
 func TestA11yPassesTheUnchangedTemplate(t *testing.T) {
+	t.Parallel()
 	check := a11yImage(t)
 	for _, input := range designInputs {
 		t.Run(filepath.Base(input), func(t *testing.T) {
@@ -301,6 +304,7 @@ export {};
 // parameter (with a link to it and without), and a page of public/. A low-contrast text and a field without a label
 // are findings with the rule and the element, in the mode where they show. Nothing in the leaf switches it off.
 func TestA11yFindsTheFaultsOfEveryPageATaskAdds(t *testing.T) {
+	t.Parallel()
 	check := a11yImage(t)
 	dir := scaffolded(t, designInputs[0])
 	git(t, dir, "switch", "-q", "-c", "work")
@@ -350,6 +354,7 @@ const orphan = createRoute({ getParentRoute: () => root, path: "/orphans/$orphan
 
 // An app whose routes the check cannot list does not pass.
 func TestA11yFailsAnAppWhoseRoutesItCannotList(t *testing.T) {
+	t.Parallel()
 	check := a11yImage(t)
 	dir := scaffolded(t, designInputs[0])
 	git(t, dir, "switch", "-q", "-c", "work")

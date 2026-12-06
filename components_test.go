@@ -58,6 +58,7 @@ func bundleText(t *testing.T, dir string) string {
 // With a design input, the leaf's own tests and rungs pass, the bundle takes from tokens.json the variants only,
 // and no value of the reference is needed to build.
 func TestTheBaseComponentsBuildWithTheDesignInput(t *testing.T) {
+	t.Parallel()
 	for _, input := range designInputs {
 		t.Run(filepath.Base(input), func(t *testing.T) {
 			dir := scaffolded(t, input)
@@ -85,6 +86,7 @@ func TestTheBaseComponentsBuildWithTheDesignInput(t *testing.T) {
 
 // A variant the token contract does not have is not drawn as another one: the leaf's own tests fail, naming it.
 func TestAnUnknownVariantIsRefused(t *testing.T) {
+	t.Parallel()
 	dir := scaffolded(t, designInputs[0])
 	p := filepath.Join(dir, "design", "tokens.json")
 	s := readInput(t, filepath.Join(dir, "design"), "tokens.json")
@@ -311,6 +313,7 @@ func probePage(t *testing.T, dir, app, source string, env []string, got any) {
 // input's reference draws, and a real pseudo-class draws what data-state shows. It needs the Chromium of the
 // template's Playwright and skips without it, as the theme's browser test does.
 func TestTheStyleguideShowsEveryComponentAsTheReferenceDoes(t *testing.T) {
+	t.Parallel()
 	for _, input := range designInputs {
 		t.Run(filepath.Base(input), func(t *testing.T) {
 			tok := loadDesignTokens(t, input)
@@ -451,6 +454,7 @@ type drawnPart struct {
 // reduced motion gets no animation and no scale. A link inside a sentence stays a run of text: it answers hover and
 // wraps as before, and CSS gives it no scale.
 func TestEveryPressablePartAnswersHoverAndPress(t *testing.T) {
+	t.Parallel()
 	for _, input := range designInputs {
 		t.Run(filepath.Base(input), func(t *testing.T) {
 			dir := scaffolded(t, input)

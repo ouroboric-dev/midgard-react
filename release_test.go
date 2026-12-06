@@ -17,6 +17,7 @@ import (
 // leaf that has no node_modules (a snapshot of committed files has none), and OUT/run.sh starts with Node alone:
 // no npm on PATH, no node_modules anywhere.
 func TestReleaseScriptStarts(t *testing.T) {
+	t.Parallel()
 	dir := copyTemplate(t, "web")
 	if _, err := os.Stat(filepath.Join(dir, "node_modules")); err == nil {
 		t.Fatal("the template copy holds node_modules")
