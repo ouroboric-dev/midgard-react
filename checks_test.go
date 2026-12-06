@@ -1340,13 +1340,15 @@ func boundariesImage(t *testing.T, bare bool) string {
 }
 
 // todaysTemplate is a leaf made from the web template as it was before the screen model: with no mark, and with a
-// component that calls the API. It is committed on main, and the work goes on a branch.
+// component that calls the API. With mark, it holds one all the same. It is committed on main, and the work goes on a
+// branch.
 func todaysTemplate(t *testing.T, mark bool) string {
 	t.Helper()
 	dir := copyTemplate(t, "web")
 	if err := os.Remove(filepath.Join(dir, "screen-model.md")); err != nil && !os.IsNotExist(err) {
 		t.Fatal(err)
 	}
+	put(t, dir, map[string]string{"src/components/health-badge.tsx": "import { api } from \"@/lib/api\";\nexport const load = () => api.GET(\"/healthz\");\n"})
 	if mark {
 		put(t, dir, map[string]string{"screen-model.md": "# The screen model\n"})
 	}
