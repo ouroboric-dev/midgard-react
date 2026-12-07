@@ -97,6 +97,8 @@ func TestAScaffoldedProductTakesItsThemeFromTheDesignInput(t *testing.T) {
 				// The utilities the template's own components use resolve to the design's properties.
 				"border:1.5pxsolidvar(--color-accent)", "color:var(--color-accent-text)", "border-radius:var(--radius-button)",
 				"font-size:var(--text-small)", "min-height:var(--target)",
+				// The layout classes, and data-gap for the last step of the input's scale.
+				".ds-page{", "max-width:72rem", ".ds-row{", ".ds-grid{", "[data-gap=" + strconv.Itoa(len(tok.Space)) + "]{gap:var(--space-" + strconv.Itoa(len(tok.Space)) + ")}",
 			} {
 				if !strings.Contains(s, want) {
 					t.Errorf("the built CSS lacks %s", want)
@@ -335,6 +337,8 @@ func TestTheThemeIsGeneratedFromTheDesignInput(t *testing.T) {
 	}
 	if css := themeCSS(t, dir); regexp.MustCompile(`#[0-9A-Fa-f]{3,8}\b|@font-face|\dpx|\dms`).MatchString(css) {
 		t.Errorf("the theme with no design/ sets a value of its own:\n%s", css)
+	} else if strings.Contains(css, "data-gap") {
+		t.Errorf("the theme with no design/ names a step of a spacing scale it does not have:\n%s", css)
 	}
 	// With the input, the breakpoints, the spacing steps and the logo colours are as many as the input has, and each
 	// font file is named from where theme.css is.
@@ -353,7 +357,9 @@ func TestTheThemeIsGeneratedFromTheDesignInput(t *testing.T) {
 	css := themeCSS(t, dir)
 	for _, want := range []string{"--breakpoint-sm: 600px;", "--breakpoint-md: 900px;", "--breakpoint-lg: 1200px;",
 		"--spacing-s1: var(--space-1);", "--spacing-s8: var(--space-8);", "--color-brand-1: var(--color-brand-1);",
-		`url("../design/fonts/figtree/web/Figtree[wght].woff2")`, "--color-bg: #FFFFFF;", "--color-bg: #0F1220;"} {
+		`url("../design/fonts/figtree/web/Figtree[wght].woff2")`, "--color-bg: #FFFFFF;", "--color-bg: #0F1220;",
+		// data-gap takes each step of the input's scale, as its reference/components.css has it.
+		`:is(.ds-stack, .ds-row, .ds-grid)[data-gap="1"] { gap: var(--space-1); }`, `:is(.ds-stack, .ds-row, .ds-grid)[data-gap="8"] { gap: var(--space-8); }`} {
 		if !strings.Contains(css, want) {
 			t.Errorf("theme.css lacks %s", want)
 		}

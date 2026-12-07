@@ -277,6 +277,22 @@ func TestFidelityPassesOnTheTemplate(t *testing.T) {
 			if code, out := probeRun(t, dir); code != 1 || !strings.Contains(out, "fidelity: card raised, state default, light mode, 390px wide: the reference page has no such specimen") {
 				t.Errorf("a reference with no raised card: exit %d\n%.3000s", code, out)
 			}
+			// So is a reference made before the layout classes: it is made again with the brand tools.
+			edit(t, dir, page, `<main class="ds-page">`, `<main>`)
+			if code, out := probeRun(t, dir); code != 1 || !strings.Contains(out, "fidelity: page, state default, light mode, 390px wide: the reference page has no such specimen: expected main.ds-page") {
+				t.Errorf("a reference with no page frame: exit %d\n%.3000s", code, out)
+			}
+			// A logo is the design input's own file too: one that is a link is a finding, not a logo left unchecked.
+			dark := filepath.Join(dir, "design", "logo", "logo-dark.svg")
+			if err := os.Remove(dark); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Symlink("logo.svg", dark); err != nil {
+				t.Fatal(err)
+			}
+			if code, out := probeRun(t, dir); code != 1 || !strings.Contains(out, "fidelity: design/logo/logo-dark.svg is not a file of the design input") {
+				t.Errorf("a linked logo: exit %d\n%.3000s", code, out)
+			}
 			// The reference is the design input's own file, not a link to one the product holds.
 			elsewhere := filepath.Join(dir, "src", "reference.html")
 			if err := os.WriteFile(elsewhere, []byte(original), 0o644); err != nil {
@@ -331,6 +347,17 @@ var drifts = []struct {
 	{"placeholder", `.ui-field [data-part="control"]::placeholder { color: rgb(16, 17, 18); }`, "field placeholder", "default", "color"},
 	{"label", `.ui-field label { color: rgb(19, 20, 21); }`, "field label", "default", "color"},
 	{"icon", `.ui-icon[data-variant="outline"] * { stroke-width: 5; }`, "icon outline path", "default", "stroke-width"},
+	// The layout classes and the checkbox in a field (UI-Q07): compared with the reference's own, which the check puts
+	// in the same state (data-width, data-gap, the control's type).
+	{"page frame", `.ds-page { padding-left: 3px; }`, "page", "default", "padding-left"},
+	{"narrow page", `.ds-page[data-width="narrow"] { max-width: 99rem; }`, "page", "narrow", "max-width"},
+	{"page rhythm", `.ds-page > section + section { margin-top: 5px; }`, "page section", "default", "margin-top"},
+	{"default gap", `.ds-grid:not([data-gap]) { row-gap: 5px; }`, "grid", "default", "row-gap"},
+	{"gap step", `.ds-row[data-gap="2"] { column-gap: 5px; }`, "row", "gap 2", "column-gap"},
+	{"stack", `.ds-stack[data-gap="7"] { display: block; }`, "stack", "gap 7", "display"},
+	{"lone link", `section[aria-label="Layout"] .ds-row > a { min-height: 0; }`, "row link", "default", "min-height"},
+	{"checkbox", `.ui-field [data-part="control"][type="checkbox"] { height: 44px; }`, "field checkbox control", "default", "height"},
+	{"radio row", `.ui-field:has(> [type="radio"]) { display: grid; }`, "field radio", "default", "display"},
 	{"hidden", `.ui-message[data-variant="bar"][data-tone="crit"] { display: none; }`, "message bar crit", "default", "specimen"},
 	{"see-through", `.ui-message[data-variant="bar"][data-tone="ok"] { opacity: 0; }`, "message bar ok", "default", "specimen"},
 	{"off the page", `.ui-icon[data-variant="filled"] { position: absolute; left: -9999px; }`, "icon filled", "default", "specimen"},
@@ -362,6 +389,8 @@ export const kept: string = "error";`)
         Again.
       </Message>
       <Section name="Icons">`)
+	// The logo shows the light file in dark mode too.
+	edit(t, dir, "src/components/ui/logo.tsx", `src={files.dark}`, `src={files.light}`)
 	// The product's script lies about every style and finds no element.
 	main := readInput(t, dir, "src/main.tsx")
 	lie := "window.getComputedStyle = () => ({ getPropertyValue: () => \"\" }) as unknown as CSSStyleDeclaration;\nElement.prototype.getAnimations = () => [];\n"
@@ -425,8 +454,30 @@ export const kept: string = "error";`)
 			t.Error("no finding for the second message")
 		}
 	})
+	// The logo of the mode: the picture shown is the design input's file of that mode, for the reader's mode and for
+	// the one the page sets. The broken logo is right in light mode only.
+	t.Run("the logo of the mode", func(t *testing.T) {
+		wrong := "picture: expected design/logo/logo-dark.svg, found design/logo/logo.svg"
+		for _, width := range []string{"390", "820", "1280"} {
+			for line, want := range map[string]bool{
+				"fidelity: logo, state default, dark mode, " + width + "px wide: " + wrong:                                                                     true,
+				"fidelity: logo, state data-theme dark, light mode, " + width + "px wide: " + wrong:                                                            true,
+				"fidelity: mark, state default, dark mode, " + width + "px wide: " + "picture: expected design/logo/mark-dark.svg, found design/logo/mark.svg": true,
+			} {
+				if slices.Contains(found, line) != want {
+					t.Errorf("finding %q: %v, want %v", line, !want, want)
+				}
+			}
+			for _, right := range []string{"fidelity: logo, state default, light mode, " + width, "fidelity: logo, state data-theme light, dark mode, " + width} {
+				if slices.ContainsFunc(found, func(l string) bool { return strings.HasPrefix(l, right) }) {
+					t.Errorf("a finding on the logo where it shows the light file in light mode: %s", right)
+				}
+			}
+		}
+	})
 	t.Run("nothing else", func(t *testing.T) {
-		touched := map[string]bool{"icon filled path": true, "message tint ok": true, "image borderless": true, "navigation left": true, "field": true, "field label": true, "field control": true, "field error": true, "field placeholder": true}
+		// A radio button's row drawn as a grid stretches the radio button too.
+		touched := map[string]bool{"logo": true, "mark": true, "field radio control": true, "icon filled path": true, "message tint ok": true, "image borderless": true, "navigation left": true, "field": true, "field label": true, "field control": true, "field error": true, "field placeholder": true}
 		for _, d := range drifts {
 			touched[d.component] = true
 		}

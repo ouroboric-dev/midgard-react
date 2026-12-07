@@ -56,10 +56,15 @@ This file only adds rules for this leaf. Read `docs/` for the design; this file 
 - `src/data`: adapter code that screens share (the session, query keys, common API errors).
 - `src/components`: shared components, which never call the API; `src/components/ui` are the base ones (shadcn/ui style): `Button`, `Link`,
   `Field`, `Card`, `Message`, `Navigation`, `Image`, `Icon`. Their looks are the recipes of the design system
-  (`recipes.css`), in the variant the design input names (`src/lib/design.ts`, which also gives the logo). Use them
+  (`recipes.css`), in the variant the design input names (`src/lib/design.ts`). Use them
   and pass no `variant` unless the screen needs another one; a secondary button is `outlined`.
-- `src/routes/styleguide.tsx` (`/styleguide`): every component in every variant and state. Add each component of the
-  product's own there. No page of the product links to it.
+- Layout: the design system's classes, as a prototype has them: `ds-page` around a screen's content (`data-width="narrow"`
+  for a page of fields), `ds-stack`, `ds-row` and `ds-grid`, each with `data-gap` (a step of the spacing scale, from 1)
+  where their own gap is not the one. `recipes.css` holds them. `src/screens/home/view.tsx` is the example.
+- The logo: `<Logo name="..." />` of `src/components/ui/logo.tsx` (`mark` for the mark). It shows the file of the mode,
+  the `-dark` file in dark mode. Never write an `<img>` of a logo file: it shows one file in both modes.
+- `src/routes/styleguide.tsx` (`/styleguide`): every component in every variant and state, the layout classes and the
+  logo. Add each component of the product's own there. No page of the product links to it.
 - `src/lib`: `api.ts` (the typed client) and shared pure code.
 - `design/`: the company's design input (tokens, fonts, logo, reference), written by the factory. Read it; never
   change it. `theme.mjs` makes `src/theme.css` from it (`npm run dev` and `build` run it; the file is not

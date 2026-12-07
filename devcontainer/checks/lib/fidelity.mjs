@@ -1,6 +1,7 @@
 // The fidelity check of a web leaf (spec §9.5): a headless browser draws the built product's /styleguide and the
 // design input's reference page (design/reference/playground.html), in light and dark at 390, 820 and 1280 pixels
-// wide, and compares the computed styles of each base component and state. Every difference is a finding.
+// wide, and compares the computed styles of each base component and state, and of the layout classes. The logo and
+// the mark it shows are the design input's files of the mode. Every difference is a finding.
 //
 //   node fidelity.mjs <leaf, built: its dist/ is the product> <file for the findings> [the reference page's SHA-256
 //     from before the build, or "none"]
@@ -134,6 +135,41 @@ for (const v of ["outline", "filled"]) {
   drawn(`icon ${v} path`, "default", { ...product, part: "path" }, { ...reference, part: "path" }, { names: [...props, ...size] });
 }
 
+// A checkbox or a radio button in a field keeps its own size, beside its label. The reference page shows none: its
+// first field is compared with its control turned into one.
+for (const type of ["checkbox", "radio"]) {
+  const product = { root: `[data-component="field"]:has(> [type="${type}"])` };
+  const reference = { ...field, how: set({ type }), on: "input" };
+  drawn(`field ${type}`, "default", product, reference, { names: ["display", "align-items", "min-height", "column-gap"] });
+  drawn(`field ${type} control`, "default", { ...product, part: control }, { ...reference, part: "input" },
+    { names: [...size, "min-height", "flex-shrink", ...sides.flatMap((side) => [`margin-${side}`, `padding-${side}`])] });
+}
+
+// The layout classes: a page, a stack, a row and a grid. Both pages are laid out with them, and /styleguide shows each
+// in a section "Layout". The reference's own are put in the state compared: data-width on its page, data-gap on its
+// first stack, row and grid.
+const frame = ["box-sizing", "max-width", ...sides.map((side) => `padding-${side}`)];
+const laid = ["display", "row-gap", "column-gap", "flex-wrap", "align-items", "align-content"];
+const shows = 'main section[aria-label="Layout"]';
+const layouts = [["stack", "main.ds-page > section.ds-stack"], ["row", "main.ds-page .ds-row"], ["grid", "main.ds-page .ds-grid"]];
+drawn("page", "default", { root: "main.ds-page" }, { root: "main.ds-page" }, { names: frame });
+drawn("page", "narrow", { root: `${shows} .ds-page[data-width="narrow"]` }, { root: "main.ds-page", how: set({ "data-width": "narrow" }) }, { names: frame });
+// The blocks of a page are set apart by the page.
+drawn("page section", "default", { root: "main.ds-page > section + section" }, { root: "main.ds-page > section + section" }, { names: ["margin-top"] });
+for (const [name, reference] of layouts) drawn(name, "default", { root: `${shows} .ds-${name}:not([data-gap])` }, { root: reference }, { names: laid });
+// A link that stands alone in a row is as high as the target.
+drawn("row link", "default", { root: `${shows} .ds-row > a[data-component="link"]` }, { root: "main.ds-page .ds-row > a.ds-link" }, { names: ["display", "align-items", "min-height"] });
+
+// data-gap takes each step of the company's spacing scale: the steps are the ones the reference page's tokens set.
+function gapSpecimens(html) {
+  const steps = [...new Set([...html.matchAll(/--space-(\d+)\s*:/g)].map((m) => Number(m[1])))].sort((a, b) => a - b);
+  for (const [name, reference] of layouts) {
+    for (const n of steps) {
+      drawn(name, `gap ${n}`, { root: `${shows} .ds-${name}[data-gap="${n}"]` }, { root: reference, how: set({ "data-gap": String(n) }) }, { names: laid });
+    }
+  }
+}
+
 // What runs in the browser's own world of a page (never the page's): it finds specimens and reads their styles.
 function world() {
   const shown = (el) => {
@@ -176,6 +212,15 @@ function world() {
     all: (q, names) => {
       settle();
       return find(q).map((el) => (el ? { shown: shown(el), style: read(el, names) } : null));
+    },
+    // The text of the file that each image shown under the selector loads; none for one that cannot be loaded.
+    pictures: (selector) =>
+      Promise.all([...document.querySelectorAll(`${selector} img`)].filter(shown).map((img) => fetch(img.currentSrc).then((r) => r.text()).catch(() => ""))),
+    theme: (mode) => {
+      const before = document.documentElement.getAttribute("data-theme");
+      if (mode === null) document.documentElement.removeAttribute("data-theme");
+      else document.documentElement.setAttribute("data-theme", mode);
+      return before;
     },
     set: (el, attributes) => {
       const before = Object.keys(attributes).map((k) => [k, el.getAttribute(k)]);
@@ -340,6 +385,52 @@ async function compare(product, reference, mode, width, report) {
   return compared;
 }
 
+// The logo of the mode. /styleguide shows the logo and the mark in a section "Logo"; the one picture shown of each is
+// the design input's file of the mode, for the reader's mode and for the other one set on the page with data-theme,
+// as the tokens follow both. The file of dark mode is the light file's name with -dark before .svg. A company may
+// have no mark, and while it has no logo the product shows its name.
+function logoFiles(leaf, report) {
+  const files = {};
+  for (const name of ["logo", "logo-dark", "mark", "mark-dark"]) {
+    const file = designFile(leaf, `design/logo/${name}.svg`);
+    // One that is there and is no file of the design input (a link, say) is a finding, not a logo left unchecked.
+    if (file.problem) report({ key: `logo|${name}`, line: `fidelity: ${file.problem}` });
+    if (file.bytes) files[`${name}.svg`] = samePicture(file.bytes.toString("utf8"));
+  }
+  return files;
+}
+
+// samePicture writes an SVG as the build may have written it into the bundle: one kind of quote, and no space that
+// says nothing.
+const samePicture = (svg) => svg.replace(/"/g, "'").replace(/>\s+</g, "><").replace(/\s+/g, " ").trim();
+
+async function logos(product, files, mode, width, report) {
+  let compared = 0;
+  const other = mode === "dark" ? "light" : "dark";
+  for (const [set, state] of [[null, "default"], [other, `data-theme ${other}`]]) {
+    const before = await product.evaluate(`window.ygg.theme(${JSON.stringify(set)})`);
+    for (const name of ["logo", "mark"]) {
+      if (!files[`${name}.svg`]) continue;
+      const say = (what) => report({ key: `${name}|${state}|${what.split(":")[0]}`, line: `fidelity: ${name}, state ${state}, ${mode} mode, ${width}px wide: ${what}` });
+      const dark = `${name}-dark.svg`;
+      const want = (set ?? mode) === "dark" && files[dark] ? dark : `${name}.svg`;
+      const selector = `main section[aria-label="Logo"] [data-part="${name}"]`;
+      const seen = (await product.evaluate(`window.ygg.pictures(${JSON.stringify(selector)})`)).map(samePicture);
+      compared++;
+      if (seen.length !== 1) {
+        say(`specimen: expected one picture shown in ${selector} on /styleguide, found ${seen.length === 0 ? "none" : seen.length}`);
+        continue;
+      }
+      if (seen[0] !== files[want]) {
+        const found = Object.keys(files).find((file) => files[file] === seen[0]);
+        say(`picture: expected design/logo/${want}, found ${found ? `design/logo/${found}` : "another picture"}`);
+      }
+    }
+    await product.evaluate(`window.ygg.theme(${JSON.stringify(before)})`);
+  }
+  return compared;
+}
+
 const types = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css", ".json": "application/json", ".svg": "image/svg+xml", ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gif": "image/gif", ".webp": "image/webp", ".ico": "image/x-icon", ".woff": "font/woff", ".woff2": "font/woff2", ".ttf": "font/ttf", ".otf": "font/otf" };
 
 // serve answers the product's requests from dist/, as its own server does for a page: a file, or index.html. There
@@ -363,20 +454,28 @@ function serve(dist) {
   };
 }
 
-// referencePage is the design input's own reference page: a regular file, with no link on the way to it, and (with
-// before) the one that was there before the leaf was built.
-function referencePage(leaf, before) {
+// designFile reads a file of the design input, named from the leaf's top: a regular file, with no link on the way to
+// it. One that is not there is missing; one that is something else is a problem.
+function designFile(leaf, name) {
   let at = leaf;
-  const parts = page.split("/");
+  const parts = name.split("/");
   for (const [i, part] of parts.entries()) {
     at = path.join(at, part);
     const info = fs.lstatSync(at, { throwIfNoEntry: false });
-    if (!info) return { problem: `${page} is missing${before && before !== "none" ? ": it changed while the leaf was built" : ""}` };
-    if (i < parts.length - 1 ? !info.isDirectory() : !info.isFile()) return { problem: `${page} is not a file of the design input (${parts.slice(0, i + 1).join("/")} is something else)` };
+    if (!info) return { missing: true };
+    if (i < parts.length - 1 ? !info.isDirectory() : !info.isFile()) return { problem: `${name} is not a file of the design input (${parts.slice(0, i + 1).join("/")} is something else)` };
   }
-  const html = fs.readFileSync(at);
-  if (before && createHash("sha256").update(html).digest("hex") !== before) return { problem: `${page} changed while the leaf was built: the product does not write what it is compared with` };
-  return { html: html.toString("utf8") };
+  return { bytes: fs.readFileSync(at) };
+}
+
+// referencePage is the design input's own reference page, and (with before) the one that was there before the leaf
+// was built.
+function referencePage(leaf, before) {
+  const file = designFile(leaf, page);
+  if (file.missing) return { problem: `${page} is missing${before && before !== "none" ? ": it changed while the leaf was built" : ""}` };
+  if (file.problem) return file;
+  if (before && createHash("sha256").update(file.bytes).digest("hex") !== before) return { problem: `${page} changed while the leaf was built: the product does not write what it is compared with` };
+  return { html: file.bytes.toString("utf8") };
 }
 
 // The first finding of each component, state and property goes first, so that a result that holds only so many
@@ -416,6 +515,8 @@ async function main(leaf, out, before) {
     report({ key: page, line: `fidelity: ${drawing.problem}` });
     return finish(0);
   }
+  gapSpecimens(drawing.html);
+  const files = logoFiles(leaf, report);
 
   // The library of the image's browser, from the a11y project baked beside the checks. Not from beside node: in a run
   // the factory's own copy of node comes first on PATH, with no packages.
@@ -450,6 +551,7 @@ async function main(leaf, out, before) {
         }
         await ready(product);
         compared += await compare(product, reference, mode, width, report);
+        compared += await logos(product, files, mode, width, report);
         await mine.close();
         await theirs.close();
       }

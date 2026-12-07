@@ -181,3 +181,31 @@ func TestPromptGuardsAskTheAPI(t *testing.T) {
 		}
 	}
 }
+
+// The layout and the logo (change 2026-12-07-ui-design-quality, UI-Q07): a prototype is laid out with the design
+// system's layout classes and names a logo by its light file. The implementer keeps those classes, which the leaf's
+// recipes hold, and places a logo only with the component that shows the file of the mode.
+func TestPromptNamesTheLayoutClassesAndTheLogo(t *testing.T) {
+	t.Parallel()
+	flat := strings.Join(strings.Fields(prompt(t, "implementer.md")), " ")
+	for _, want := range []string{
+		"`ds-page`", "`ds-stack`", "`ds-row`", "`ds-grid`", "`data-gap`", `data-width="narrow"`,
+		"`Logo`", "src/components/ui/logo.tsx", "the file of the mode", "Never write an `<img>` of a logo file",
+	} {
+		if !strings.Contains(flat, want) {
+			t.Errorf("prompts/implementer.md does not say %q", want)
+		}
+	}
+	agents, err := os.ReadFile(filepath.Join("templates", "web", "AGENTS.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"`ds-page`", "`ds-stack`", "`ds-row`", "`ds-grid`", "`data-gap`", "`<Logo name=\"...\" />`", "src/components/ui/logo.tsx", "the file of the mode"} {
+		if !strings.Contains(string(agents), want) {
+			t.Errorf("templates/web/AGENTS.md does not say %q", want)
+		}
+	}
+	if _, err := os.Stat(filepath.Join("templates", "web", "src", "components", "ui", "logo.tsx")); err != nil {
+		t.Errorf("the prompt names a file the template lacks: %v", err)
+	}
+}

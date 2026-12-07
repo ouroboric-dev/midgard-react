@@ -53,7 +53,12 @@ Then build:
   Tailwind value such as `text-[13px]`. Use the theme's names, which `AGENTS.md` lists, or a token's custom property.
 - **Match the prototype**, in light and dark, on a phone and on a wide screen: the same sections in the same order,
   the same base components, variants and states. The prototype is a static page with sample content: build it with
-  the leaf's React components, routes and real data, not with the page's markup or its classes.
+  the leaf's React components, routes and real data, not with the page's markup or its component classes.
+- **Keep the prototype's layout classes**: `ds-page` (with `data-width="narrow"` where it has it), `ds-stack`, `ds-row`
+  and `ds-grid`, each with the same `data-gap`. The leaf's recipes hold them, from the same tokens. Where one of
+  them sets a space, write no margin or gap of your own.
+- **Place a logo or a mark with `Logo`** (src/components/ui/logo.tsx; `mark` for the mark) and in no other way. The
+  prototype names the light file; `Logo` shows the file of the mode. Never write an `<img>` of a logo file.
 - **Build each screen of your task at the address that `ui.md` gives it**, with a route of the app's router that
   matches that address. After your task, the factory opens each of those addresses in a browser, in light and dark, at
   three widths, beside the screen's prototype, and photographs both; an address that no route matches is a finding.

@@ -16,8 +16,8 @@ import (
 // The hash of each fixture design input as Odin computes it (odin internal/design): sha256 over every file, in the
 // byte order of the paths, as path, NUL, length, NUL, bytes. Odin's own run records this value in its ledger.
 const (
-	fixtureHash    = "dad83c610bf9a60fc695bf38e7755eb3ad02fd84516e87003dc107f5a05c8e78"
-	fixtureAltHash = "09ab364ac8b78fd85db01c7704d1ccf21615a039b5d1de1f0c5a904272367ab5"
+	fixtureHash    = "8e42faeabc6afb1c02c873927e960ca0084591b39399aef5e5cc56371587b164"
+	fixtureAltHash = "1f7a3ee8189e97bc0d67bc366a2a1d3334a33001e5bd4ce358a4f87c2c72a9be"
 )
 
 const designEnv = "YGG_DESIGN_SHA256"

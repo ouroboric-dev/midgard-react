@@ -86,7 +86,8 @@ change proposal `2026-10-17-realm-leaf-naming`).
   `@font-face` rules (the build serves the font files as the product's own), its `tokens.css`, the shadcn/ui
   variables made from the contract's properties, and Tailwind's `@theme` with the stock colours, fonts, weights,
   sizes, line heights, corners, depths, easings and breakpoints taken out and the design's put in (spacing steps
-  are `s1`, `s2`, … beside Tailwind's multiples). The file is not committed: `npm run dev`, `npm run build` (so
+  are `s1`, `s2`, … beside Tailwind's multiples). It also writes the `data-gap` rule of the layout classes (below), once
+  for each step of the input's spacing scale, into the layer of the recipes. The file is not committed: `npm run dev`, `npm run build` (so
   `run.sh` and `release.sh`) and `init.sh` make it, and the rungs that build (`web-static`, `web-e2e`,
   `web-a11y`, `accept-e2e`) make it with the copy baked in `devcontainer/checks/config/theme.mjs` (byte for byte the
   template's), never the leaf's (a leaf with no `theme.mjs`, made from an older template, is left alone). A task
@@ -98,15 +99,30 @@ change proposal `2026-10-17-realm-leaf-naming`).
   token contract's text and the reference differ, the reference is followed, since the product is compared with it).
   The one recipe shadow, the framed image's, is `--frame-shadow`, which `theme.mjs` writes. A task may not change
   `recipes.css` (`web-protected.sh`): its numbers are the recipes' own, which no token names and the token check does
-  not judge. A component of the product's own gets its recipe in a stylesheet of its own. `src/lib/design.ts` reads
-  the company's variants (`design/tokens.json`, its `components` key only, so nothing else of the file is bundled)
-  and the logo (`design/logo/logo.svg`, `logo-dark.svg`) with Vite's globs, which match nothing while there is no
+  not judge. A component of the product's own gets its recipe in a stylesheet of its own. A checkbox or a radio button
+  in a `Field` keeps its own size and stands before its label, beside it. `src/lib/design.ts` reads
+  the company's variants (`design/tokens.json`, its `components` key only, and the length of `space`, so nothing else of
+  the file is bundled), the logo (`design/logo/logo.svg`, `logo-dark.svg`) and the mark (`mark.svg`, `mark-dark.svg`;
+  a company may have none) with Vite's globs, which match nothing while there is no
   `design/`: the template then builds with each component's first variant and the product's name for a logo. A
   variant the contract does not have fails the leaf's tests and the page. `/styleguide`
-  (`src/routes/styleguide.tsx`) renders every component, variant and state, follows the reader's mode and can force
-  light or dark; no page links to it. Each specimen carries `data-component`, `data-variant`, `data-state` (and
+  (`src/routes/styleguide.tsx`) renders every component, variant and state, the layout classes and the logo, follows
+  the reader's mode and can force light or dark; no page links to it. Each specimen carries `data-component`, `data-variant`, `data-state` (and
   `data-tone` on a message); inner parts carry `data-part`. A `data-state` of `hover`, `active` or `focus` draws as
   the pseudo-class does.
+- The layout classes (change `2026-12-07-ui-design-quality`): `recipes.css` holds `ds-page` (`data-width="narrow"` for a
+  page of fields), `ds-stack`, `ds-row`, `ds-grid` and the rhythm of plain content inside a page, under the names and
+  with the rules of the design input's `reference/components.css`, so a prototype's layout classes are the product's.
+  They name the spacing scale and the target only. `data-gap` takes a step of the scale; `theme.mjs` writes its rule for
+  each step the input has. The stylesheet is a translation, not a copy (a button is `.ui-button`), and two things keep
+  it in step: `TestTheTemplateHoldsTheLayoutRulesOfTheReference` compares every layout rule of each fixture's
+  reference with the template's, declaration by declaration, and the browser tests and the fidelity check compare what
+  is drawn. One declaration is the template's own: a plain list in a page keeps its markers, which Tailwind's reset
+  takes away and the reference shows. `/styleguide` and the example screen are laid out with the classes.
+- The logo of the mode: `Logo` (`src/components/ui/logo.tsx`) is the one way to place the company's logo, or its mark
+  (`mark`). It shows the light file, and the `-dark` file in dark mode: the reader's device, or `data-theme` on the
+  page, as the tokens follow both. A company with no mark shows its logo; with no dark file, the one file; with no
+  logo, the product's name. `Navigation` uses it.
 - The screen boundaries (`web-boundaries`, the rung `boundaries`, per task, after `tokens`; spec §9.5, UI checks):
   it applies to a leaf whose commit the task started from (`main`) holds `screen-model.md` at its root, in any form,
   and passes any other, saying why; the working tree and a `main` that moved since do not decide. With no `main`, a
@@ -167,8 +183,15 @@ change proposal `2026-10-17-realm-leaf-naming`).
   styles of every base component, variant and state, and the size of the icons and logo. Each `data-state` specimen
   is compared with the reference put in that state, and so is the default specimen the browser itself puts in it.
   Each difference is a failure naming the component, the state, the mode, the width, the property and both values
-  (a result holds 100: one of each kind comes first, and the last says how many more the log has). The list of
-  specimens is the check's own, so a specimen left out or hidden is a finding, as is one the reference lacks. The
+  (a result holds 100: one of each kind comes first, and the last says how many more the log has). It compares the
+  layout too: the page (and the narrow one), the space between a page's sections, a stack, a row and a grid with their
+  own gap and with each `data-gap` step of the reference's scale, a link that stands alone in a row, and a checkbox and
+  a radio button in a field; the reference's own element is put in the state compared (`data-width`, `data-gap`, the
+  control's `type`). The logo and the mark that `/styleguide` shows must be the design input's file of the mode
+  (`design/logo/`), for the reader's mode and for the other one set with `data-theme`. The list of
+  specimens is the check's own, so a specimen left out or hidden is a finding, as is one the reference lacks: a
+  reference made before the layout classes is made again with the brand tools, and a leaf made from an earlier
+  template takes the template's recipes and styleguide. The
   styles are read in a browser world the page's scripts do not reach; the reference's scripts do not run and it
   loads nothing; a reference page that is a link, or that changed while the leaf was built, is a finding. The
   product is served from `dist/` by the script itself, with no API and no other server. It runs in the acceptance
@@ -210,10 +233,12 @@ copy current, or the gate escalates. The pack sets no `routing` block.
 `go test ./...` checks the pack against Gungnir's schemas and the implementer prompt; runs the scripts on
 small leaves with stand-ins for the image's tools (and python3 for the servers); and builds the template,
 which needs the npm registry the first time (set `YGG_REQUIRE_TEMPLATES` to fail instead of skipping when
-it cannot be reached). The theme's and the components' tests give a scaffolded copy a fixture design input; two of them read the
+it cannot be reached). The theme's and the components' tests give a scaffolded copy a fixture design input; some of them read the
 built product in the template's Playwright Chromium (the components' one compares each specimen of `/styleguide`
-with the fixture's reference page) and skip when there is none, as in this repo's CI (set `YGG_REQUIRE_BROWSER` to
-fail instead). So do the fidelity check's tests that draw a page: they run `web-fidelity.sh` on a scaffolded leaf,
+with the fixture's reference page; the layout's one puts the same content into both pages and reads how it is laid
+out, and which logo each mode shows) and skip when there is none, as in this repo's CI (set `YGG_REQUIRE_BROWSER` to
+fail instead). The fixtures' references are made with the brand tools of the company side; the first fixture has a
+mark and the second none. So do the fidelity check's tests that draw a page: they run `web-fidelity.sh` on a scaffolded leaf,
 as it is for each fixture and with a deliberate drift for each family of properties, with the leaf's Playwright in
 place of the stack's (`YGG_PLAYWRIGHT`). The accessibility check's tests do the same, with its own packages
 installed in a temporary copy of the image's layout. The image and the tools in it are checked on a real engine (Phase 5b,
