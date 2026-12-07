@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -128,10 +129,20 @@ func TestDesignInputIsWholeAndSelfContained(t *testing.T) {
 			}
 		}
 		components := readInput(t, dir, "reference/components.css")
-		for _, class := range []string{".ds-btn", ".ds-link", ".ds-field", ".ds-card", ".ds-message", ".ds-nav", ".ds-image", ".ds-icon"} {
+		for _, class := range []string{".ds-btn", ".ds-link", ".ds-field", ".ds-card", ".ds-message", ".ds-nav", ".ds-image", ".ds-icon",
+			".ds-page", ".ds-stack", ".ds-row", ".ds-grid"} {
 			if !strings.Contains(components, class) {
 				t.Errorf("%s: reference/components.css has no %s", dir, class)
 			}
+		}
+		// data-gap takes each step of the input's spacing scale, and the reference page is laid out with the classes.
+		for n := range loadDesignTokens(t, dir).Space {
+			if rule := `[data-gap="` + strconv.Itoa(n+1) + `"] { gap: var(--space-` + strconv.Itoa(n+1) + `); }`; !strings.Contains(components, rule) {
+				t.Errorf("%s: reference/components.css has no %s", dir, rule)
+			}
+		}
+		if !strings.Contains(readInput(t, dir, "reference/playground.html"), `<main class="ds-page">`) {
+			t.Errorf("%s: reference/playground.html is not laid out in a ds-page", dir)
 		}
 		page := readInput(t, dir, "reference/playground.html")
 		if regexp.MustCompile(`(?i)(src|href)="https?:|url\("?https?:`).MatchString(page) {
@@ -145,6 +156,23 @@ func TestDesignInputIsWholeAndSelfContained(t *testing.T) {
 				}
 			}
 		}
+	}
+}
+
+// A company may have no mark (the small square form of its logo): the first fixture has one, in the file of each
+// mode, and the second has none. The file of dark mode is the light file's name with -dark before .svg.
+func TestOnlyTheFirstDesignInputHasAMark(t *testing.T) {
+	t.Parallel()
+	for _, mark := range []string{"logo/mark.svg", "logo/mark-dark.svg"} {
+		if !strings.Contains(readInput(t, designInputs[0], mark), "<svg") {
+			t.Errorf("%s: %s is not an SVG", designInputs[0], mark)
+		}
+		if _, err := os.Stat(filepath.Join(designInputs[1], filepath.FromSlash(mark))); err == nil {
+			t.Errorf("%s has %s; it is the fixture of a company with no mark", designInputs[1], mark)
+		}
+	}
+	if readInput(t, designInputs[0], "logo/mark.svg") == readInput(t, designInputs[0], "logo/mark-dark.svg") {
+		t.Errorf("%s: the mark is the same picture in both modes", designInputs[0])
 	}
 }
 

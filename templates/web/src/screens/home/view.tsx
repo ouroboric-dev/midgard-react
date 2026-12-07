@@ -15,12 +15,14 @@ function health(screen: HomeScreen): string {
 
 export function HomeView({ screen }: { screen: HomeScreen }) {
   return (
-    <main className="mx-auto max-w-3xl p-s5">
-      <h1>Gallery</h1>
-      <p className="text-small text-muted-foreground">API: {health(screen)}</p>
-      <Button className="mt-s3" variant="outlined" onClick={screen.retry}>
-        Reload
-      </Button>
+    <main className="ds-page">
+      <section className="ds-stack">
+        <h1>Gallery</h1>
+        <p className="text-small text-muted-foreground">API: {health(screen)}</p>
+        <Button variant="outlined" onClick={screen.retry}>
+          Reload
+        </Button>
+      </section>
     </main>
   );
 }

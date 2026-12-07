@@ -93,6 +93,21 @@ describe("the base components", () => {
     expect(control).not.toHaveAttribute("aria-invalid");
   });
 
+  it("put a checkbox or a radio button before its label, and any other control after it", () => {
+    render(
+      <>
+        <Field label="Remember me" type="checkbox" />
+        <Field label="By email" type="radio" name="by" />
+        <Field label="Your name" />
+      </>,
+    );
+    const order = (control: HTMLElement) => [...(control.parentElement?.children ?? [])].map((el) => el.tagName);
+    expect(order(screen.getByRole("checkbox", { name: "Remember me" }))).toEqual(["INPUT", "LABEL"]);
+    expect(order(screen.getByRole("radio", { name: "By email" }))).toEqual(["INPUT", "LABEL"]);
+    expect(order(screen.getByRole("textbox", { name: "Your name" }))).toEqual(["LABEL", "INPUT"]);
+    expect(screen.getByRole("checkbox", { name: "Remember me" })).toHaveAttribute("data-part", "control");
+  });
+
   it("announce an error at once and other messages politely", () => {
     render(
       <>

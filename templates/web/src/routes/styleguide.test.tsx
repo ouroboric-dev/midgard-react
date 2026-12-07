@@ -2,7 +2,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { Home } from "@/routes";
 import { Styleguide } from "@/routes/styleguide";
-import { design, variants } from "@/lib/design";
+import { design, gaps, variants } from "@/lib/design";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { router } from "@/router";
 
@@ -36,6 +36,31 @@ describe("the styleguide", () => {
         const selector = `[data-component="navigation"][data-variant="${nav}"] [data-part="link"][data-state="${state}"]`;
         expect(document.querySelectorAll(selector), selector).toHaveLength(1);
       }
+    }
+  });
+
+  it("is laid out with the layout classes, and shows each with its default gap and with each step of data-gap", () => {
+    render(<Styleguide />);
+    expect(screen.getByRole("main")).toHaveClass("ds-page");
+    const layout = screen.getByRole("region", { name: "Layout" });
+    expect(layout).toHaveClass("ds-stack");
+    for (const name of ["ds-stack", "ds-row", "ds-grid"]) {
+      expect(layout.querySelectorAll(`.${name}:not([data-gap])`).length, name).toBeGreaterThan(0);
+      for (const step of gaps) expect(layout.querySelectorAll(`.${name}[data-gap="${step}"]`), `${name} ${step}`).toHaveLength(1);
+      expect(layout.querySelectorAll(`.${name}[data-gap]`), name).toHaveLength(gaps.length);
+    }
+    expect(layout.querySelectorAll('.ds-page[data-width="narrow"]')).toHaveLength(1);
+    // A link that stands alone in a row.
+    expect(layout.querySelectorAll('.ds-row > a[data-component="link"]')).toHaveLength(1);
+  });
+
+  it("shows the logo and the mark, and a checkbox and a radio button in a field", () => {
+    render(<Styleguide />);
+    const logo = screen.getByRole("region", { name: "Logo" });
+    expect(logo.querySelectorAll('[data-part="logo"]')).toHaveLength(1);
+    expect(logo.querySelectorAll('[data-part="mark"]')).toHaveLength(1);
+    for (const type of ["checkbox", "radio"]) {
+      expect(document.querySelectorAll(`[data-component="field"] > [data-part="control"][type="${type}"]`), type).toHaveLength(1);
     }
   });
 

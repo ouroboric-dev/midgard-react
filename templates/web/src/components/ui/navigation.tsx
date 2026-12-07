@@ -1,5 +1,6 @@
 import * as React from "react";
-import { design, logo, type Variant } from "@/lib/design";
+import { Logo } from "@/components/ui/logo";
+import { design, type Variant } from "@/lib/design";
 import { cn } from "@/lib/utils";
 
 export interface NavigationProps extends React.HTMLAttributes<HTMLElement> {
@@ -16,15 +17,3 @@ export const Navigation = React.forwardRef<HTMLElement, NavigationProps>(({ clas
   </nav>
 ));
 Navigation.displayName = "Navigation";
-
-/** The company's logo, in the form its mode needs. */
-export function Logo({ name }: { name: string }) {
-  if (!logo.light) return <span className="ui-wordmark">{name}</span>;
-  if (!logo.dark) return <img className="ui-logo" src={logo.light} alt={name} />;
-  return (
-    <>
-      <img className="ui-logo dark:hidden" src={logo.light} alt={name} />
-      <img className="ui-logo hidden dark:block" src={logo.dark} alt={name} />
-    </>
-  );
-}

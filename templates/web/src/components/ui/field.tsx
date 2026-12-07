@@ -12,7 +12,8 @@ export interface FieldProps extends React.InputHTMLAttributes<HTMLInputElement> 
   "data-state"?: string;
 }
 
-/** A label above, a control, an error beneath. className is the field's. */
+/** A label above, a control, an error beneath; a checkbox or a radio button stands before its label, beside it.
+ *  className is the field's. */
 export const Field = React.forwardRef<HTMLInputElement, FieldProps>(({ label, error, children, className, id, "data-state": state, ...props }, ref) => {
   const own = React.useId();
   const controlId = id ?? own;
@@ -24,9 +25,11 @@ export const Field = React.forwardRef<HTMLInputElement, FieldProps>(({ label, er
     "aria-invalid": error ? true : props["aria-invalid"],
     "aria-describedby": [props["aria-describedby"], error ? errorId : null].filter(Boolean).join(" ") || undefined,
   };
+  const beside = !children && (props.type === "checkbox" || props.type === "radio");
+  const labelled = <label htmlFor={controlId}>{label}</label>;
   return (
     <div data-component="field" data-state={state} className={cn("ui-field", className)}>
-      <label htmlFor={controlId}>{label}</label>
+      {beside ? null : labelled}
       {children ? (
         <Slot ref={ref} {...control}>
           {children}
@@ -34,6 +37,7 @@ export const Field = React.forwardRef<HTMLInputElement, FieldProps>(({ label, er
       ) : (
         <input ref={ref} {...control} />
       )}
+      {beside ? labelled : null}
       {error ? (
         <span id={errorId} data-part="error">
           {error}
