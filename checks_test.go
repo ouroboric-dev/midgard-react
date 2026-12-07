@@ -2060,6 +2060,264 @@ func TestScreensArePhotographedInBothModesBesideThePrototype(t *testing.T) {
 	})
 }
 
+// screensOdinsPage is a prototype page as Odin writes one (odin internal/uipage): its head names the four stylesheets
+// that Odin writes beside it.
+func screensOdinsPage(body string) string {
+	return `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Example Studio</title>
+<link rel="stylesheet" href="fonts.css">
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="components.css">
+<link rel="stylesheet" href="recipes.css">
+</head>
+<body>
+` + body + `
+</body>
+</html>
+`
+}
+
+// screensPlaceholder is the picture Odin writes where the product will show a user's photo (odin internal/uipage).
+const screensPlaceholder = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 4 3" width="400" height="300"><rect width="4" height="3" fill="#808080" fill-opacity="0.25"/></svg>` + "\n"
+
+// The prototype's side of the capture rung (spec §9.5). The reviewers compare the built screen with the picture of
+// its prototype, and Odin writes a prototype page beside what it loads: the stylesheets, the fonts, the logo of each
+// mode and the placeholder picture. So the picture is of the page with the files of its folder, and of nothing else.
+func TestScreensPrototypeIsPhotographedWithItsFolderAndNothingElse(t *testing.T) {
+	t.Parallel()
+	check := a11yImage(t)
+	widths := []int{390, 820, 1280}
+	modes := []string{"light", "dark"}
+	near := func(got, want [3]uint8) bool {
+		for i := range got {
+			if d := int(got[i]) - int(want[i]); d < -2 || d > 2 {
+				return false
+			}
+		}
+		return true
+	}
+
+	// The folder as Odin writes it from a design input (the first fixture input): its tokens.css, its fonts.css with the
+	// fonts, its logo of each mode. components.css and recipes.css are the test's, for a layout it can measure: the logo at
+	// the top left, a block in the accent under it, six lines of the same words, a photo. A line is as wide as its words
+	// and filled, words too, with one colour: the first is in the display face of fonts.css and the second in what the
+	// browser draws without that face; the third and the fourth are the body's face and what the browser draws without it.
+	// The fifth takes the body's slanted face, a file of its own, only once the mode is set on the root: the page has
+	// loaded by then, and the picture still waits for the face. The sixth is what the browser draws without it.
+	// A second page is higher than the window, and that same late face decides how high: one line of very large words
+	// above a band of 20 pixels. The picture ends with the band, so the page was measured with its faces loaded.
+	t.Run("the stylesheets, the fonts and the logo of the mode", func(t *testing.T) {
+		dir, bin := screensLeaf(t, 1)
+		files := map[string]string{
+			"styled.html": screensOdinsPage(`<header><img class="logo" src="logo/logo.svg" alt="Example Studio" data-logo="light"><img class="logo" src="logo/logo-dark.svg" alt="Example Studio" data-logo="dark"></header>
+<main><div class="ds-swatch"></div>
+<p class="line display">Example Studio</p><p class="line no-display">Example Studio</p>
+<p class="line body">Example Studio</p><p class="line no-body">Example Studio</p>
+<p class="line late">Example Studio</p><p class="line no-late">Example Studio</p>
+<img class="photo" src="placeholder.svg" alt=""></main>`),
+			"high.html":      screensOdinsPage(`<main><p class="grow">Eg</p><div class="band"></div></main>`),
+			"components.css": ".ds-swatch { width: 100px; height: 100px; background: var(--color-accent); }\n",
+			"recipes.css": `body { margin: 0; background: var(--color-bg); color: var(--color-text); font-family: var(--font-body); }
+:root[data-theme="dark"] [data-logo="light"], :root[data-theme="light"] [data-logo="dark"] { display: none !important; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) [data-logo="light"] { display: none !important; } }
+@media not all and (prefers-color-scheme: dark) { :root:not([data-theme="dark"]) [data-logo="dark"] { display: none !important; } }
+.logo { display: block; width: 120px; height: 40px; }
+.line { display: block; width: fit-content; height: 60px; margin: 0; font-size: 32px; font-weight: 400; line-height: 60px; white-space: nowrap; background: #f0f; color: #f0f; }
+.display { font-family: var(--font-display); }
+.no-display { font-family: Georgia, serif; }
+.body { font-family: var(--font-body); }
+.no-body { font-family: system-ui, sans-serif; }
+.late, .no-late { font-family: system-ui, sans-serif; font-style: italic; }
+:root[data-theme] .late { font-family: var(--font-body); }
+.photo { display: block; width: 100px; height: 75px; }
+.grow { margin: 0; overflow: hidden; font-family: system-ui, sans-serif; font-style: italic; font-size: 800px; line-height: normal; white-space: nowrap; }
+:root[data-theme] .grow { font-family: var(--font-body); }
+.band { height: 20px; background: #f0f; }
+`,
+			"placeholder.svg": screensPlaceholder,
+		}
+		for _, name := range []string{"tokens.css", "fonts.css", "logo/logo.svg", "logo/logo-dark.svg", "fonts/figtree/web/Figtree[wght].woff2",
+			"fonts/figtree/web/Figtree-Italic[wght].woff2", "fonts/youngserif/web/YoungSerif-Regular.woff2"} {
+			b, err := os.ReadFile(filepath.Join("testdata", "design-input", name))
+			if err != nil {
+				t.Fatal(err)
+			}
+			files[name] = string(b)
+		}
+		put(t, filepath.Join(dir, ".ygg-inputs", "ui-design", "ui"), files)
+		views := []screensView{{ID: "styled", Address: "/", Prototype: "styled.html"}, {ID: "high", Address: "/", Prototype: "high.html"}}
+		code, out, captures, r := runScreens(t, check, dir, bin, views)
+		if code != 0 || !r.Passed {
+			t.Fatalf("exit %d\n%s\n%s", code, messages(r), out)
+		}
+		// The colours are the fixture's: the accent and the ground of tokens.css in each mode, and the circle of the logo's
+		// file of the mode. The photo is Odin's placeholder, a quarter of a mid grey over the ground.
+		type colours struct{ logo, accent, ground, photo [3]uint8 }
+		want := map[string]colours{
+			"light": {logo: [3]uint8{0x1f, 0x6f, 0x5c}, accent: [3]uint8{0x1f, 0x6f, 0x5c}, ground: [3]uint8{0xfb, 0xf9, 0xf6}, photo: [3]uint8{220, 219, 217}},
+			"dark":  {logo: [3]uint8{0x5c, 0xc2, 0xa6}, accent: [3]uint8{0x5c, 0xc2, 0xa6}, ground: [3]uint8{0x14, 0x12, 0x10}, photo: [3]uint8{47, 46, 44}},
+		}
+		for _, mode := range modes {
+			for _, w := range widths {
+				name := screensName("styled", "", mode, w, "prototype")
+				img := readPicture(t, captures, name)
+				if b := img.Bounds(); b.Dx() != w || b.Dy() != 932 {
+					t.Errorf("%s is %dx%d, want %dx932: the window's 900 under the caption's 32", name, b.Dx(), b.Dy(), w)
+				}
+				// The caption is 32 pixels, outside the page.
+				at := func(x, y int) [3]uint8 { return pixel(img, x, 32+y) }
+				// wide is how far the line at y goes from the left side.
+				wide := func(y int) int {
+					x := 0
+					for x < w && at(x, y) == [3]uint8{255, 0, 255} {
+						x++
+					}
+					return x
+				}
+				c := want[mode]
+				if got := at(20, 20); got != c.logo {
+					t.Errorf("%s: the logo's circle is %v, want %v: the logo's file of %s mode is not the one shown", name, got, c.logo, mode)
+				}
+				if accent, ground := at(50, 90), at(w-5, 90); accent != c.accent || ground != c.ground {
+					t.Errorf("%s: the block is %v and the ground %v, want %v and %v: the colours of tokens.css in %s mode", name, accent, ground, c.accent, c.ground, mode)
+				}
+				display, noDisplay, body, noBody := wide(170), wide(230), wide(290), wide(350)
+				if display == 0 || noDisplay == 0 || display == noDisplay {
+					t.Errorf("%s: the line in the display face is %d wide, and %d without the face: the face of fonts.css is not used", name, display, noDisplay)
+				}
+				if body == 0 || noBody == 0 || body == noBody {
+					t.Errorf("%s: the line in the body's face is %d wide, and %d without the face: the face of fonts.css is not used", name, body, noBody)
+				}
+				if late, noLate := wide(410), wide(470); late == 0 || noLate == 0 || late == noLate {
+					t.Errorf("%s: the line in the slanted face is %d wide, and %d without the face: the picture did not wait for a face that the mode asked for", name, late, noLate)
+				}
+				if got := at(50, 537); !near(got, c.photo) {
+					t.Errorf("%s: the photo is %v, want about %v: the placeholder picture of the folder, as the page shows it", name, got, c.photo)
+				}
+				name = screensName("high", "", mode, w, "prototype")
+				img = readPicture(t, captures, name)
+				band, high := [3]uint8{255, 0, 255}, img.Bounds().Dy()
+				if high <= 932 || high > 1632 || pixel(img, 5, high-1) != band || pixel(img, 5, high-20) != band || pixel(img, 5, high-21) == band {
+					t.Errorf("%s is %d high and does not end with the page's band of 20 pixels: the page was measured before its faces were loaded", name, high)
+				}
+			}
+		}
+		// The names and the caption are as they were.
+		name := screensName("styled", "", "dark", 820, "prototype")
+		if want := "screens: wrote " + name + ": screen styled | state none | dark | 820px | prototype\n"; !strings.Contains(out, want) {
+			t.Errorf("the log lacks %q:\n%s", want, out)
+		}
+		if entries, _ := os.ReadDir(captures); len(entries) != len(views)*len(modes)*len(widths)*2 {
+			t.Errorf("%d files in the capture folder, want %d", len(entries), len(views)*len(modes)*len(widths)*2)
+		}
+	})
+
+	// The page names a server and files outside its folder, in every way a page without script can: beside the folder
+	// and above it with ../, with an encoded ../, with a file address, through a link of the folder, and from a
+	// stylesheet of the folder. None is loaded and the server is never reached; what the folder holds is loaded. A row
+	// of blocks shows it: a stylesheet that loads turns its block from blue to green (the folder's) or red (another's);
+	// then the pictures, each on blue, the folder's green and the others red. The page also asks to go to another page.
+	// The pinned browser has a refusal of its own for a request from a page of the network to this machine (Local
+	// Network Access), which would keep the test's server unreached whatever the rung did. So this run starts the same
+	// browser with that refusal off (a module around the baked Playwright, named in YGG_PLAYWRIGHT): the rung's own
+	// guard is then all that stands before the server.
+	t.Run("nothing outside the folder loads", func(t *testing.T) {
+		around := filepath.Join(t.TempDir(), "playwright.cjs")
+		baked := filepath.Join(filepath.Dir(filepath.Dir(check)), "a11y", "node_modules", "playwright-core")
+		put(t, filepath.Dir(around), map[string]string{"playwright.cjs": `const baked = require(` + strconv.Quote(baked) + `);
+module.exports = { chromium: { launch: (options = {}) => baked.chromium.launch({ ...options, args: [...(options.args ?? []), "--disable-features=LocalNetworkAccessChecks"] }) } };
+`})
+		port, hits := listener(t)
+		server := "http://127.0.0.1:" + strconv.Itoa(port)
+		dir, bin := screensLeaf(t, 1)
+		input := filepath.Join(dir, ".ygg-inputs", "ui-design")
+		red := func(class string) string { return "." + class + " { background: #f00; }\n" }
+		picture := func(fill string) string {
+			return `<svg xmlns="http://www.w3.org/2000/svg" width="30" height="30"><rect width="30" height="30" fill="` + fill + `"/></svg>`
+		}
+		leaks := []string{"outside", "above", "encoded", "file", "linked", "imported"}
+		blocks := `<div class="b inside"></div>`
+		for _, class := range leaks {
+			blocks += `<div class="b ` + class + `"></div>`
+		}
+		put(t, dir, map[string]string{".ygg-inputs/above.css": red("above")})
+		put(t, input, map[string]string{
+			"outside.css": red("outside"), "encoded.css": red("encoded"), "file.css": red("file"), "linked.css": red("linked"), "imported.css": red("imported"),
+			"outside.svg": picture("#f00"),
+			"ui/inside.css": `@import url("` + server + `/import.css");
+@import url("..%2fimported.css");
+@font-face { font-family: "Leak"; src: url("` + server + `/face.woff2") format("woff2"); }
+body { font-family: "Leak", sans-serif; background: url("` + server + `/ground.png"); }
+.inside { background: #0a0; }
+`,
+			"ui/inside.svg": picture("#0a0"),
+			"ui/other.html": `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Example Studio</title></head><body style="margin:0;background:#f00"></body></html>`,
+			"ui/leak.html": `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Example Studio</title>
+<meta http-equiv="refresh" content="0; url=other.html">
+<style>body{margin:0}.b,.i{display:block;float:left;width:30px;height:30px;background:#00f}.rest{clear:both}</style>
+<link rel="stylesheet" href="inside.css">
+<link rel="stylesheet" href="` + server + `/sheet.css">
+<link rel="stylesheet" href="../outside.css">
+<link rel="stylesheet" href="../../above.css">
+<link rel="stylesheet" href="..%2fencoded.css">
+<link rel="stylesheet" href="file://` + filepath.Join(input, "file.css") + `">
+<link rel="stylesheet" href="link.css">
+<link rel="preload" as="image" href="` + server + `/preload.png">
+<link rel="icon" href="` + server + `/icon.png">
+</head><body>` + blocks + `
+<img class="i" src="inside.svg" alt=""><img class="i" src="` + server + `/picture.svg" alt=""><img class="i" src="..%2foutside.svg" alt=""><img class="i" src="file://` + filepath.Join(input, "outside.svg") + `" alt="">
+<div class="rest"><p>Example Studio</p>
+<img srcset="` + server + `/set.png 2x" alt=""><picture><source srcset="` + server + `/source.png"><img alt=""></picture>
+<iframe src="` + server + `/frame"></iframe><iframe src="other.html"></iframe>
+<object data="` + server + `/object"></object><embed src="` + server + `/embed">
+<video poster="` + server + `/poster.png" src="` + server + `/video.mp4" autoplay></video><audio src="` + server + `/audio.mp3" autoplay></audio>
+<form action="` + server + `/form"><input name="q"></form><a href="` + server + `/link" ping="` + server + `/ping">Example Studio</a>
+</div></body></html>
+`,
+		})
+		if err := os.Symlink(filepath.Join(input, "linked.css"), filepath.Join(input, "ui", "link.css")); err != nil {
+			t.Fatal(err)
+		}
+		code, out, captures, r := runScreens(t, check, dir, bin, []screensView{{ID: "leaky", Address: "/", Prototype: "leak.html"}}, "YGG_PLAYWRIGHT="+around)
+		if code != 0 || !r.Passed {
+			t.Fatalf("exit %d\n%s\n%s", code, messages(r), out)
+		}
+		if n := hits.Load(); n != 0 {
+			t.Errorf("%d requests reached a server outside the folder", n)
+		}
+		blue, green := [3]uint8{0, 0, 255}, [3]uint8{0, 170, 0}
+		for _, mode := range modes {
+			for _, w := range widths {
+				name := screensName("leaky", "", mode, w, "prototype")
+				img := readPicture(t, captures, name)
+				// Block and picture n are 30 pixels wide, side by side from the left, under the caption. The place is read
+				// low and to the right: the browser draws its own mark at the top left of a picture that did not load.
+				at := func(n int) [3]uint8 { return pixel(img, 30*n+22, 32+22) }
+				if got := at(0); got != green {
+					t.Errorf("%s: the block of the folder's stylesheet is %v, want green: the stylesheet was not loaded, or the picture is not of the page asked for", name, got)
+				}
+				for i, class := range leaks {
+					if got := at(1 + i); got != blue {
+						t.Errorf("%s: the block of %s.css is %v, want blue: a stylesheet outside the folder was loaded", name, class, got)
+					}
+				}
+				if got := at(1 + len(leaks)); got != green {
+					t.Errorf("%s: the picture of the folder is %v, want green", name, got)
+				}
+				for i, from := range []string{"the server", "beside the folder", "a file address"} {
+					if got := at(2 + len(leaks) + i); got != blue {
+						t.Errorf("%s: the picture from %s is %v, want the blue under it: it was loaded, or another picture stands for it", name, from, got)
+					}
+				}
+			}
+		}
+	})
+}
+
 // The script around the browser's side (RS-T08): it does nothing but empty its folder when the task lists no screen; with
 // views it gives the mock a copy of the contract with no credentials, serves the build with the baked server, runs the
 // browser's side from the image, and turns each finding into a failure. A stand-in plays the browser's side here.
