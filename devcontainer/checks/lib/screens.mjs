@@ -15,8 +15,14 @@
 //
 // The app is not trusted. The browser loads the app's origin and nothing else: an image that the app asks for and its
 // build does not hold, and any image from another origin, shows a placeholder, and every other request is refused,
-// sockets too. Downloads and service workers are off. The prototype loads with scripts off and nothing else. A page
-// that does not settle within YGG_SCREENS_PAGE_MS (20 s) is a finding, and the whole run ends within 5 minutes.
+// sockets too. Downloads and service workers are off.
+//
+// The prototype is not trusted either. It loads with scripts off, from a made-up origin, and with it the files of its
+// own folder, PROTOTYPES, which Odin wrote beside it: the stylesheets, the fonts, the logo of each mode and the
+// placeholder picture. A request for anything that is not a file under that folder is refused (another origin, a file
+// address, "..", a link that leads out), a picture too, and a page that asks to go elsewhere stays.
+//
+// A page that does not settle within YGG_SCREENS_PAGE_MS (20 s) is a finding, and the whole run ends within 5 minutes.
 import console from "node:console";
 import fs from "node:fs";
 import { createRequire } from "node:module";
@@ -153,6 +159,49 @@ function guard(view) {
   };
 }
 
+// The prototype page: the files of its own folder only.
+const types = {
+  ".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8", ".svg": "image/svg+xml", ".png": "image/png", ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg", ".gif": "image/gif", ".webp": "image/webp", ".avif": "image/avif", ".ico": "image/x-icon", ".woff2": "font/woff2",
+  ".woff": "font/woff", ".ttf": "font/ttf", ".otf": "font/otf", ".txt": "text/plain; charset=utf-8",
+};
+// beside is the file under the prototypes' folder that a request's path names, or null: where the path leads decides,
+// links followed, so neither ".." nor a link takes a request out of the folder.
+function beside(pathname) {
+  try {
+    const folder = fs.realpathSync(protoDir);
+    const led = fs.realpathSync(path.join(folder, decodeURIComponent(pathname)));
+    return led.startsWith(folder + path.sep) && fs.statSync(led).isFile() ? led : null;
+  } catch {
+    return null;
+  }
+}
+// prototypeGuard answers every request of one picture of a prototype. The page is served once, as a page. A later
+// navigation, of the page or of a frame in it, gets an answer with no content, which leaves the page where it is (a
+// refused one would put the browser's error page in its place). Everything else is a file of the folder, or is refused.
+function prototypeGuard(html) {
+  const asked = `${prototypeOrigin}/`;
+  let opened = false;
+  return (route) => {
+    const request = route.request();
+    if (request.isNavigationRequest()) {
+      if (opened || request.url() !== asked) return route.fulfill({ status: 204 });
+      opened = true;
+      return route.fulfill({ status: 200, contentType: types[".html"], body: html });
+    }
+    let url;
+    try {
+      url = new URL(request.url());
+    } catch {
+      return route.abort();
+    }
+    if (url.origin !== prototypeOrigin) return route.abort();
+    const file = beside(url.pathname);
+    if (!file) return route.abort();
+    return route.fulfill({ status: 200, contentType: types[path.extname(file).toLowerCase()] ?? "application/octet-stream", body: fs.readFileSync(file) });
+  };
+}
+
 // ---- Time: a page that never stops ends in a finding, and so does the whole run.
 class Stuck extends Error {}
 async function within(ms, work) {
@@ -277,22 +326,27 @@ async function built(view, mode, width, routed) {
   }
 }
 
-// prototyped takes the prototype page's picture: scripts off, and nothing loaded but the page and a placeholder for images.
+// settlePrototype runs in the prototype's page. With scripts off the page has no timer and no frame callback, so it
+// waits only for what the browser itself promises: it sets the mode as the theme reads it (data-theme, beside the
+// browser's own setting) and waits for the faces that the page then shows. The height is the styled page's.
+async function settlePrototype(mode) {
+  const root = document.documentElement;
+  root.setAttribute("data-theme", mode);
+  await document.fonts.ready;
+  return Math.max(root.scrollHeight, document.body?.scrollHeight ?? 0);
+}
+
+// prototyped takes the prototype page's picture: scripts off, and nothing loaded but the page and the files of its folder.
 async function prototyped(view, html, mode, width) {
   const context = await browser.newContext({ colorScheme: mode, reducedMotion: "reduce", viewport: { width, height: 900 }, serviceWorkers: "block", javaScriptEnabled: false, acceptDownloads: false });
   try {
-    await context.route("**/*", (route) => {
-      const request = route.request();
-      if (request.url() === `${prototypeOrigin}/`) return route.fulfill({ status: 200, contentType: "text/html; charset=utf-8", body: html });
-      return request.resourceType() === "image" ? showPlaceholder(route) : route.abort();
-    });
+    await context.route("**/*", prototypeGuard(html));
     await context.routeWebSocket(/.*/, (socket) => quietly(socket.close()));
     const tab = await context.newPage();
     return await within(pageMs, async () => {
       await tab.goto(`${prototypeOrigin}/`, { waitUntil: "load", timeout: pageMs });
       // With scripts off, the page can still be told its mode from outside.
-      const height = await tab.evaluate(() => Math.max(document.documentElement.scrollHeight, document.body?.scrollHeight ?? 0));
-      await tab.evaluate((m) => document.documentElement.setAttribute("data-theme", m), mode).catch(() => {});
+      const height = await tab.evaluate(settlePrototype, mode);
       return { shot: await photograph(tab, width, height), parts: headOf(view, mode, width, "prototype") };
     });
   } finally {

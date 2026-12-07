@@ -148,8 +148,15 @@ change proposal `2026-10-17-realm-leaf-naming`).
   `localStorage` key `session` with the value `sample` (`addInitScript`) and the cookie `session=sample` on the app's
   origin (`addCookies`). The names are constants of the check, never read from the leaf's packages; a guard that reads
   another name still redirects, and the caption says so. The prototype gets no session. The browser loads the app's origin only: an image the build does not hold, or from another
-  origin, is a grey placeholder, every other request and every socket is refused, downloads and service workers are
-  off, and the prototype loads with scripts off. An address that matches no route of the router, a page that does not
+  origin, is a grey placeholder, every other request and every socket is refused, and downloads and service workers
+  are off. The prototype page loads with scripts off, from a made-up origin, with the files of its own folder and
+  nothing else: what Odin wrote beside the page (`tokens.css`, `fonts.css` and the fonts, `components.css`,
+  `recipes.css`, `logo/`, `placeholder.svg`). So its picture is of the styled page: the company's colours and faces,
+  the logo's file of the mode, and Odin's placeholder where the product shows a photo. A request for anything that is
+  not a file under that folder is refused, a picture too (another origin, a file address, `..`, a link that leads
+  out), and a page that asks to go elsewhere stays where it is. The picture is taken once the mode is set
+  (`prefers-color-scheme`, and `data-theme` on the root) and the faces are loaded.
+  An address that matches no route of the router, a page that does not
   settle in 20 seconds, a prototype that is missing, a picture over 2 MiB or pictures over 18 MiB are findings; the run
   ends within 5 minutes.
 - The screen model's checker, `devcontainer/screen-model/check.mjs` (spec §9.4, §9.5): run in a leaf's top folder,
