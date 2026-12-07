@@ -28,6 +28,10 @@ checks:
   # The capture (spec §9.5, "Screens, capture"): it photographs the task's views, built and as their prototypes, and
   # runs directly after screens-build. Odin reads its pictures, so leaf.captures names it.
   screens: [/opt/ygg/checks/web-screens.sh]
+  # The render command (change ui-design-quality, the measured check): it draws the prototype pages of a UI design in
+  # the pinned browser and runs the rule script Odin gives it. No rung of leaf.checks: Odin runs it in the UI design
+  # stage, on a folder it wrote, in a sandbox with no network, so leaf.renders names it.
+  render: [/opt/ygg/checks/web-render.sh]
   accept: [/opt/ygg/checks/accept-e2e.sh]
 leaf:
   ui: true
@@ -37,6 +41,7 @@ leaf:
   implementer: prompts/implementer.md
   checks: [tokens, boundaries, static, unit, tdd, contract, deps, security, e2e, a11y, screens-build, screens]
   captures: screens
+  renders: render
 sandbox:
   build: devcontainer
   target: web

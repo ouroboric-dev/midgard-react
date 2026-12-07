@@ -159,6 +159,45 @@ change proposal `2026-10-17-realm-leaf-naming`).
   An address that matches no route of the router, a page that does not
   settle in 20 seconds, a prototype that is missing, a picture over 2 MiB or pictures over 18 MiB are findings; the run
   ends within 5 minutes.
+- The render command (`web-render.sh`, the check `render`, which `leaf.renders` names; change
+  `2026-12-07-ui-design-quality`, "the measured check"). It is no rung of the ladder and it reads no leaf. In the UI
+  design stage Odin writes one folder for a screen, starts a sandbox on the `web` image with no network and that
+  folder as its working folder, and runs the command. The command draws the pages in the pinned browser and runs in
+  them the rule script it is given. It knows no rule and no number of a rule: the rules are Odin's, one set for every
+  realm. The protocol:
+  - The working folder holds `pages/` (the `.html` pages and what they load beside them: `tokens.css`, `fonts.css`
+    and the fonts, `components.css`, `recipes.css`, `logo/`, `placeholder.svg`) and `rules.js`: comments, then one
+    function.
+  - `YGG_RENDER` is the job, a JSON object: `pages` and `rules` (paths in the working folder), `config` (an object,
+    given to the rules as it is) and `draws`, a list of 1 to 32. A draw has `page` (a path in `pages`), `name` (the
+    picture's file name), `width` (a whole number from 320 to 1280), `mode` (`light` or `dark`) and `measure` (`true`
+    or `false`). A path is plain names with `/` between them: no `..`, no absolute path, no link that leads out of
+    its folder. A name is a plain file name that ends in `.png`, used once. `rules` and `config` are read only when a
+    draw measures. A job that is not so is refused before the browser starts.
+  - `YGG_RENDER_OUT` names the folder of the results (Odin sets `/tmp/ygg-render`). It must be outside the working
+    folder, and it is made new first: what an earlier run left is removed, and a link in its place is removed, not
+    followed. A run that passed leaves one PNG for each draw, under the draw's `name`, and `measure.json`:
+    `{"browser": "chromium <version>", "draws": [{"name", "target", "findings"}]}`, the draws in the job's order.
+    `target` is the draw's `page`. `findings` is what the rules returned for that draw, and `[]` for a draw with
+    `"measure": false`.
+  - A draw is a new page, 900 pixels high at its width. The mode is set both ways, for light and for dark: as the
+    system's (`prefers-color-scheme`) and, once the page is loaded, as `data-theme` on the root. Then the
+    transitions that the mode started are ended and the faces the page shows are loaded. With `measure`, the content
+    of `rules.js` is evaluated in the page, it must be a function, and it is called with `config`. It returns the list
+    of findings, or an object that holds the list as `findings`, as Odin's does; the list is written as it is. Then
+    the picture: the full page at the window's width, cut at 1600 pixels, at most 2 MiB, with no caption.
+  - The pages are not trusted. Page JavaScript is off, so no script of a page runs; the rules are evaluated from
+    outside the page, which the pinned browser still does. The browser gets the files under `pages/` and nothing
+    else: a page is served from a made-up origin, a request for anything that is not a file under `pages/` is
+    refused (another origin, a file address, `..`, a link that leads out), and a page that asks to go elsewhere
+    stays where it is. Downloads and service workers are off.
+  - It exits 0 only when every picture and `measure.json` are written. A failure is one line on stderr: exit 1 when
+    a draw failed (the page did not settle in 20 seconds, a picture is out of its bounds, or the rules failed: their
+    own error is never an empty list), 2 when the job is not as promised or the run was stopped after 5 minutes, 3
+    with no browser. A failed run leaves no `measure.json`. It writes no `ygg.check/v1` result.
+
+  The browser's side is `lib/render.mjs`. `render_test.go` draws Odin's fixture pages with a copy of Odin's rules
+  (`testdata/render/`, fixtures only: the image never holds them) and finds the faults of Odin's table.
 - The screen model's checker, `devcontainer/screen-model/check.mjs` (spec §9.4, §9.5): run in a leaf's top folder,
   it places every script of `src/` in a zone by its path (screen type, hook, view, component, `lib`, API client, schema, `data`, wiring, test) and judges each import, in every
   written form, against the zones' import table and the presentation list of packages; a screen type holds only
