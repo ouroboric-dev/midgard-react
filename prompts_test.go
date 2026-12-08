@@ -209,3 +209,13 @@ func TestPromptNamesTheLayoutClassesAndTheLogo(t *testing.T) {
 		t.Errorf("the prompt names a file the template lacks: %v", err)
 	}
 }
+
+// A task that disagrees with the leaf's rules (given-up-tasks GU-T04b, spec §9.4): the rules win, and the
+// implementer names the disagreement in its answer, so a reviewer and the operator can see it.
+func TestPromptSaysTheLeafsRulesWinOverTheTask(t *testing.T) {
+	t.Parallel()
+	flat := strings.Join(strings.Fields(prompt(t, "implementer.md")), " ")
+	if want := "Where the task and `AGENTS.md` disagree, follow `AGENTS.md` and name the disagreement in your summary."; !strings.Contains(flat, want) {
+		t.Errorf("implementer.md lacks %q", want)
+	}
+}
