@@ -219,3 +219,16 @@ func TestPromptSaysTheLeafsRulesWinOverTheTask(t *testing.T) {
 		t.Errorf("implementer.md lacks %q", want)
 	}
 }
+
+// A task whose contract text and words disagree (review-loop RL-T15b, spec §9.4): the contract text wins, after the
+// leaf's rules, and the implementer names the disagreement, so the order reads in one place: AGENTS.md, the task's
+// contract text, the task's words.
+func TestPromptSaysTheContractTextWinsOverTheTasksWords(t *testing.T) {
+	t.Parallel()
+	flat := strings.Join(strings.Fields(prompt(t, "implementer.md")), " ")
+	rules := "Where the task and `AGENTS.md` disagree, follow `AGENTS.md` and name the disagreement in your summary."
+	want := "Where the task's contract text and its words disagree, follow the contract text and name the disagreement in your summary."
+	if !strings.Contains(flat, rules+" "+want) {
+		t.Errorf("implementer.md lacks %q right after the rule on AGENTS.md", want)
+	}
+}
