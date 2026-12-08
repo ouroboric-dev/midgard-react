@@ -6,7 +6,8 @@ the test that proves it.
 
 ## Before you write code
 
-1. Read `AGENTS.md`. It holds the rules of this leaf. They bind you.
+1. Read `AGENTS.md`. It holds the rules of this leaf. They bind you. Where the task and `AGENTS.md`
+   disagree, follow `AGENTS.md` and name the disagreement in your summary.
 2. Read `src/router.tsx`, `src/routes`, `src/components`, `src/lib/api.ts` and `contracts/api.openapi.yaml`.
    Find where the task belongs. Follow the style of the code that is there.
 3. If the prompt has a section "Findings to fix", fix every finding in it.
