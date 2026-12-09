@@ -1,8 +1,12 @@
 package midgard
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/ouroboric-dev/gungnir/schema"
 )
 
 func TestContractChecksTheTypesAreWhatTheContractSaysAndListsChanges(t *testing.T) {
@@ -118,5 +122,43 @@ printf 'types\n' > "$out"
 	if code, out := script(t, repo(t, files), bin, "web-contract.sh"); code != 0 || strings.Contains(calls(bin), "--fail-on") ||
 		!strings.Contains(out, "no API contract to compare the copy with") {
 		t.Errorf("no contract given: exit %d, calls %q\n%s", code, calls(bin), out)
+	}
+}
+
+// The finding of a break carries oasdiff's report, capped to its last 3000 bytes as Odin caps a check's log
+// (checks.TailBytes): a large break does not fill the implementer's prompt, and the end of the report stays.
+func TestContractCapsTheReportOfALargeBreakInItsFinding(t *testing.T) {
+	t.Parallel()
+	conv := converterBin(t)
+	dir := repo(t, map[string]string{"package.json": "{}", "node_modules/.keep": "", ".gitignore": "node_modules/\n.ygg-inputs/\n",
+		"contracts/api.openapi.yaml": "openapi: 3.1.0\n", "src/api/schema.d.ts": "types\n"})
+	put(t, dir, map[string]string{".ygg-inputs/api_contract/openapi.yaml": "openapi: 3.1.0\ninfo: {}\n"})
+	bin := stubs(t, "vacuum")
+	// 60 lines of about 300 bytes: 30 lines alone are three times the cap.
+	stub(t, bin, "oasdiff", `case "$*" in *--fail-on*)
+  i=0; while [ $i -lt 60 ]; do printf 'error [request-property-min-length-increased] line %03d %0280d\n' $i 0; i=$((i+1)); done
+  echo "END-OF-REPORT"; exit 1;; esac
+echo "[]"
+`)
+	webTools(t, bin, nil)
+	result := filepath.Join(t.TempDir(), "result.json")
+	code, out := script(t, dir, "", "web-contract.sh", "YGG_CHECK_RESULT="+result, "PATH="+conv+":"+bin+":"+os.Getenv("PATH"))
+	if code == 0 {
+		t.Fatalf("a large break passed:\n%s", out)
+	}
+	b, err := os.ReadFile(result)
+	if err != nil {
+		t.Fatalf("no result: %v\n%s", err, out)
+	}
+	r, err := schema.Decode[schema.CheckResult](schema.ContractCheck, b)
+	if err != nil || len(r.Failures) != 1 {
+		t.Fatalf("result %v, %v\n%s", r, err, b)
+	}
+	msg := r.Failures[0].Message
+	words := "copy .ygg-inputs/api_contract/openapi.yaml to contracts/api.openapi.yaml, run npm run gen:api"
+	head, report, _ := strings.Cut(msg, "\n")
+	if !strings.Contains(head, words) || len(report) > 3000 || !strings.HasSuffix(strings.TrimSpace(report), "END-OF-REPORT") ||
+		!strings.Contains(report, "line 059") {
+		t.Errorf("the finding is %d bytes after its first line, want the words, then at most 3000 bytes that end the report:\n%s", len(report), msg)
 	}
 }
