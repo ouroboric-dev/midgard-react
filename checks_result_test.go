@@ -140,6 +140,7 @@ func TestEveryCheckWritesATypedResult(t *testing.T) {
 		{"web-unit", "pass", true, false, "", nil}, {"web-unit", "fail", false, true, "", nil},
 		{"web-tdd", "pass", true, false, "", nil}, {"web-tdd", "fail", false, false, "src/b.ts", nil},
 		{"web-contract", "pass", true, false, "", nil}, {"web-contract", "fail", false, false, "contracts/api.openapi.yaml", nil},
+		{"web-contract", "api-breaks", false, false, "copy .ygg-inputs/api_contract/openapi.yaml to contracts/api.openapi.yaml, run npm run gen:api", nil},
 		{"web-deps", "pass", true, false, "", nil}, {"web-deps", "fail", false, false, "golang.org/x/text", nil}, {"web-deps", "unpinned", false, false, "react", nil},
 		{"web-security", "pass", true, false, "", nil}, {"web-security", "fail", false, false, "lodash", nil},
 		{"web-e2e", "pass", true, false, "", ports}, {"web-e2e", "fail", false, true, "", ports},

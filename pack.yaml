@@ -42,6 +42,9 @@ leaf:
   checks: [tokens, boundaries, static, unit, tdd, contract, deps, security, e2e, a11y, screens-build, screens]
   captures: screens
   renders: render
+  # The copy of the API leaf's contract that this app generates its types from, and the rung that compares it with the
+  # API leaf's contract, which Odin writes into the leaf for that rung (change contract-input).
+  contract_copy: {path: contracts/api.openapi.yaml, check: contract}
 sandbox:
   build: devcontainer
   target: web

@@ -2,7 +2,7 @@ module github.com/ouroboric-dev/midgard-react
 
 go 1.26
 
-require github.com/ouroboric-dev/gungnir v0.0.0-20261207194751-3d9f0cffb06a
+require github.com/ouroboric-dev/gungnir v0.0.0-20261209220139-79d281704129
 
 require (
 	github.com/santhosh-tekuri/jsonschema/v6 v6.0.3 // indirect

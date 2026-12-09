@@ -1,0 +1,3 @@
+error	[request-property-min-length-increased] at .ygg-inputs/api_contract/openapi.yaml
+	in API POST /api/auth/signup
+		increased minLength value of request property password from 0 to 8
