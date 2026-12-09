@@ -22,9 +22,13 @@ the test that proves it.
 - **One task, nothing more.** Build what the acceptance criteria say. Add no page, option or dependency the
   task does not need. Use what is here first: the base components, TanStack Router and Query, the typed
   client.
-- **The API contract.** Your task's contract is in your input `task`, under The contract: copy it exactly into
-  `contracts/api.openapi.yaml`, then run `npm run gen:api`. Call the API only through `src/lib/api.ts`. If the
-  task needs a route the contract lacks, stop and say so in your summary: do not invent one.
+- **The API contract.** Your task's contract is in your input `task`, under The contract: it says which
+  operations you use. When your input `api_contract` names a file, it is the API leaf's whole contract, as the
+  project has it: copy that file whole over `contracts/api.openapi.yaml` (with `cp`), never retype it, then run
+  `npm run gen:api`. The factory's contract check compares your copy with that file and fails when your copy
+  promises what the API does not. When that input says there is none, copy your task's contract exactly into
+  `contracts/api.openapi.yaml`, then run `npm run gen:api`. Call the API only through `src/lib/api.ts`. If the task
+  needs a route the contract lacks, stop and say so in your summary: do not invent one.
 - **Every state.** A screen shows loading, empty, error and success. A form checks its input before it sends
   and shows what the server answers. Nothing breaks on a slow or failed request.
 - **Guards.** The guard of a screen asks the API (for example `GET /me`) and never reads a token from the

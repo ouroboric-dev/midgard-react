@@ -78,7 +78,7 @@ func TestPromptAsksForTheTypedAnswer(t *testing.T) {
 	t.Parallel()
 	flat := strings.Join(strings.Fields(prompt(t, "implementer.md")), " ")
 	for _, want := range []string{"`submit`", "ygg.implement/v1", "`blocked`", "only when the work cannot be done",
-		"Your task's contract is in your input `task`, under The contract: copy it exactly"} {
+		"Your task's contract is in your input `task`, under The contract", "copy your task's contract exactly"} {
 		if !strings.Contains(flat, want) {
 			t.Errorf("prompts/implementer.md does not say %q", want)
 		}
@@ -230,5 +230,18 @@ func TestPromptSaysTheContractTextWinsOverTheTasksWords(t *testing.T) {
 	want := "Where the task's contract text and its words disagree, follow the contract text and name the disagreement in your summary."
 	if !strings.Contains(flat, rules+" "+want) {
 		t.Errorf("implementer.md lacks %q right after the rule on AGENTS.md", want)
+	}
+}
+
+// The API's contract (change contract-input): the implementer copies the file Odin gives in its input api_contract,
+// whole, over its copy, and never retypes it; the contract rung compares the two.
+func TestPromptSaysToCopyTheAPIContractFromItsInput(t *testing.T) {
+	t.Parallel()
+	flat := strings.Join(strings.Fields(prompt(t, "implementer.md")), " ")
+	for _, want := range []string{"your input `api_contract`", "copy that file whole over `contracts/api.openapi.yaml`", "never retype",
+		"The factory's contract check compares your copy with that file"} {
+		if !strings.Contains(flat, want) {
+			t.Errorf("implementer.md lacks %q", want)
+		}
 	}
 }

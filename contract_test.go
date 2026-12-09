@@ -69,3 +69,54 @@ func TestSecurityStopsOnAVulnerabilityFromEitherSource(t *testing.T) {
 		}
 	}
 }
+
+// When Odin gives the leaf the contract of the API leaf it consumes (change contract-input), the contract check runs
+// the comparison of the acceptance run: oasdiff reads the copy as the old contract and the API's file as the new one,
+// and a break fails the check with the acceptance run's words, before the types and the listing. With no such file
+// (a project with no API leaf, a run by hand) the check says so and compares nothing.
+func TestContractComparesTheCopyWithTheAPIContractOdinGives(t *testing.T) {
+	t.Parallel()
+	given := ".ygg-inputs/api_contract/openapi.yaml"
+	files := map[string]string{"package.json": "{}", "node_modules/.keep": "", ".gitignore": "node_modules/\n.ygg-inputs/\n",
+		"contracts/api.openapi.yaml": "openapi: 3.1.0\n", "src/api/schema.d.ts": "types\n"}
+	mk := func(t *testing.T) string {
+		bin := stubs(t, "vacuum")
+		stub(t, bin, "oasdiff", `echo "oasdiff $*" >> "$(dirname "$0")/calls.log"
+case "$*" in *--fail-on*) echo "error [request-property-min-length-increased] POST /api/auth/signup"; exit "${STUB_COMPARE_EXIT:-0}";; esac
+echo "[]"
+`)
+		webTools(t, bin, map[string]string{"openapi-typescript": `out=""; while [ $# -gt 0 ]; do [ "$1" = -o ] && out="$2"; shift; done
+printf 'types\n' > "$out"
+`})
+		return bin
+	}
+	compare := "oasdiff breaking contracts/api.openapi.yaml " + given + " --fail-on ERR"
+	withInput := func(t *testing.T) string {
+		dir := repo(t, files)
+		put(t, dir, map[string]string{given: "openapi: 3.1.0\ninfo: {}\n"})
+		return dir
+	}
+
+	bin := mk(t)
+	if code, out := script(t, withInput(t), bin, "web-contract.sh"); code != 0 || !strings.Contains(calls(bin), compare) ||
+		!strings.Contains(out, "the API keeps what this app's copy of the contract promises") {
+		t.Errorf("a copy the API keeps: exit %d, calls %q\n%s", code, calls(bin), out)
+	}
+
+	bin = mk(t)
+	code, out := script(t, withInput(t), bin, "web-contract.sh", "STUB_COMPARE_EXIT=1")
+	want := "contract: the API's contract breaks what the web app's copy of it promises. Change the web app to the API's contract: copy " +
+		given + " to contracts/api.openapi.yaml, run npm run gen:api, and fix what it breaks."
+	if code == 0 || !strings.Contains(out, want) || !strings.Contains(out, "request-property-min-length-increased") {
+		t.Errorf("a copy that promises what the API does not: exit %d\n%s", code, out)
+	}
+	if strings.Contains(calls(bin), "openapi-typescript") {
+		t.Errorf("the check went on after the comparison failed: %q", calls(bin))
+	}
+
+	bin = mk(t)
+	if code, out := script(t, repo(t, files), bin, "web-contract.sh"); code != 0 || strings.Contains(calls(bin), "--fail-on") ||
+		!strings.Contains(out, "no API contract to compare the copy with") {
+		t.Errorf("no contract given: exit %d, calls %q\n%s", code, calls(bin), out)
+	}
+}

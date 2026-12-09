@@ -40,7 +40,9 @@ change proposal `2026-10-17-realm-leaf-naming`).
   UI gate changes the design. In a leaf that holds `screen-model.md`, it says to follow that file and to run
   `web-boundaries.sh` before stopping; in any other leaf that section is skipped.
 - `devcontainer/Containerfile` and `devcontainer/checks/`: the stack and the ladder's scripts. `web-static`,
-  `web-unit`, `web-tdd` (new tests fail on the commit the task started from), `web-contract`, `web-deps` (the
+  `web-unit`, `web-tdd` (new tests fail on the commit the task started from), `web-contract` (when Odin wrote the
+  consumed API leaf's contract to `.ygg-inputs/api_contract/openapi.yaml`, as `leaf.contract_copy` asks, it compares
+  the copy with it as `accept-e2e` does, and fails with the same words), `web-deps` (the
   dependency policy of `config/deps-policy.json`: pinned minor lines, minimum patched versions, then the
   audits the policy names), `web-security`, `web-e2e` (Playwright against the built app and a Prism mock of the
   contract), `web-a11y` (below) and, first, the UI checks `web-tokens` and `web-boundaries` (below) make the

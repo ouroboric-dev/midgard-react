@@ -1,8 +1,10 @@
 #!/bin/bash
 # Rung 3 of the ladder for a web leaf (spec §9.5): the contract this app uses. The copy of the API's
-# contract is linted, the types generated from it are what it says, and the changes of the copy against the
-# commit the task started from are listed: a changed copy means the API changed, and the acceptance run
-# checks the copy is the API leaf's own file. Run in the leaf's top folder.
+# contract is linted; when Odin gave the leaf the API leaf's contract, as the project records it, the copy is
+# compared with it as the acceptance run compares them; the types generated from the copy are what it says, and
+# the changes of the copy against the commit the task started from are listed. Odin writes the API's contract to
+# .ygg-inputs/api_contract/openapi.yaml for this command only, when this leaf consumes an API leaf (change
+# contract-input); with no such file the comparison is the acceptance run's alone. Run in the leaf's top folder.
 set -euo pipefail
 # shellcheck source-path=SCRIPTDIR source=lib/result.sh
 . "$(dirname "$0")/lib/result.sh"
@@ -15,6 +17,19 @@ ygg_protected
 ygg_logged build "npm ci failed" npm ci --ignore-scripts --no-audit --no-fund
 echo "== openapi lint"
 ygg_logged lint "vacuum: $c has errors" vacuum lint --no-style --details --fail-severity error "$c"
+api=.ygg-inputs/api_contract/openapi.yaml
+if [ -f "$api" ]; then
+  echo "== the API keeps what this app's copy of the contract promises"
+  # The acceptance run's comparison (accept-e2e.sh): the copy may lag behind the API, but the API may not take away or
+  # change what the copy has. oasdiff reads the copy as the old contract and the API's file as the new one.
+  broken="contract: the API's contract breaks what the web app's copy of it promises. Change the web app to the API's contract: copy $api to $c, run npm run gen:api, and fix what it breaks."
+  if ! ygg_logged other "$broken" oasdiff breaking "$c" "$api" --fail-on ERR; then
+    echo "$broken"
+    exit 1
+  fi
+else
+  echo "== no API contract to compare the copy with: Odin gives one when this leaf consumes an API leaf; the acceptance run compares"
+fi
 echo "== generated types"
 tmp="$(mktemp -d)"
 trap 'rc=$?; rm -rf -- "$tmp"; ygg_finish "$rc"' EXIT

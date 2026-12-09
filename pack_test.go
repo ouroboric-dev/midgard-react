@@ -72,6 +72,11 @@ func TestThePackLoadsAsAFlavorWithTwoStacksFromOneContext(t *testing.T) {
 	if p.Leaf.Captures != "screens" {
 		t.Errorf("leaf.captures is %q, want screens: the rung that photographs the task's screens (spec §9.4)", p.Leaf.Captures)
 	}
+	// The copy of the API's contract, and the rung that compares it with the API leaf's contract Odin gives (change
+	// contract-input).
+	if c := p.Leaf.ContractCopy; c == nil || c.Path != "contracts/api.openapi.yaml" || c.Check != "contract" || p.Leaf.Contract != "" {
+		t.Errorf("leaf.contract_copy = %+v, leaf.contract = %q; want contracts/api.openapi.yaml compared by the contract rung, and no contract of its own", c, p.Leaf.Contract)
+	}
 	for name, argv := range p.Checks {
 		if len(argv) != 1 || !strings.HasPrefix(argv[0], "/opt/ygg/checks/") {
 			t.Errorf("check %s is %v; it must be one script in /opt/ygg/checks", name, argv)
