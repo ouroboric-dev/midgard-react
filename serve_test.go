@@ -109,7 +109,7 @@ func nonLoopbackAddr() string {
 }
 
 // The web leaf's own server (delta §9.3, §9.4): it serves the bundle with the index fallback, forwards /api/
-// to API_URL with X-Forwarded-Host and X-Forwarded-Proto, and forwards the bucket's path to S3_ENDPOINT
+// to API_URL with its path unchanged and with X-Forwarded-Host and X-Forwarded-Proto, and forwards the bucket's path to S3_ENDPOINT
 // unchanged, with the request's Host and no X-Forwarded-* header, so a presigned signature still matches.
 func TestServeForwards(t *testing.T) {
 	t.Parallel()
@@ -143,8 +143,9 @@ func TestServeForwards(t *testing.T) {
 			t.Fatalf("got %d %q", resp.StatusCode, body)
 		}
 		got := api.get()
-		if got.uri != "/galleries?x=1" {
-			t.Errorf("the API got %q, want /galleries?x=1", got.uri)
+		// The path is the contract's, /api included: the web server changes nothing of it (change 2026-12-10-api-seam).
+		if got.uri != "/api/galleries?x=1" {
+			t.Errorf("the API got %q, want /api/galleries?x=1, the path the browser asked for", got.uri)
 		}
 		if h := got.header.Get("X-Forwarded-Host"); h != "gallery.test:3000" {
 			t.Errorf("X-Forwarded-Host = %q", h)
@@ -311,5 +312,20 @@ func TestServeListensOnHost(t *testing.T) {
 				t.Errorf("HOST=%s: connecting to %s: answered=%v, want %v", tc.host, other, err == nil, tc.want)
 			}
 		})
+	}
+}
+
+// The dev and preview servers forward /api/ as serve.mjs does, with the path unchanged, in the template and in the
+// config the checks bake in (change 2026-12-10-api-seam): a task's loop calls its mock with the contract's paths.
+func TestTheDevAndPreviewServersForwardTheAPIPathUnchanged(t *testing.T) {
+	t.Parallel()
+	for _, p := range []string{"templates/web/vite.config.ts", "devcontainer/checks/config/vite.config.ts"} {
+		b, err := os.ReadFile(p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(string(b), `"/api": { target: api, changeOrigin: true }`) || strings.Contains(string(b), "rewrite") {
+			t.Errorf("%s: the /api proxy is not { target: api, changeOrigin: true } with no rewrite", p)
+		}
 	}
 }

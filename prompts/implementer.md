@@ -27,7 +27,9 @@ the test that proves it.
   project has it: copy that file whole over `contracts/api.openapi.yaml` (with `cp`), never retype it, then run
   `npm run gen:api`. The factory's contract check compares your copy with that file and fails when your copy
   promises what the API does not. When that input says there is none, copy your task's contract exactly into
-  `contracts/api.openapi.yaml`, then run `npm run gen:api`. Call the API only through `src/lib/api.ts`. If the task
+  `contracts/api.openapi.yaml`, then run `npm run gen:api`. Call the API only through `src/lib/api.ts`, with the
+  contract's paths exactly as they are, `/api` included (`api.GET("/api/healthz")`): the client's base is the page's
+  origin, and the API serves its routes at those paths. If the task
   needs a route the contract lacks, stop and say so in your summary: do not invent one.
 - **Every state.** A screen shows loading, empty, error and success. A form checks its input before it sends
   and shows what the server answers. Nothing breaks on a slow or failed request.
@@ -98,8 +100,8 @@ runs the same check on your work.
 
 `run.sh` starts this leaf: with `PORT` set it builds the bundle and serves it on that port, and it installs
 nothing (`init.sh` does that). `serve.mjs` is what serves the leaf (on port 3000 in the product, on `HOST`,
-`127.0.0.1` by default): it forwards `/api/` to `API_URL` and the bucket's path (`/$S3_BUCKET/`) to `S3_ENDPOINT`,
-so the browser reaches everything on one port. `release.sh` builds the release the product runs (`OUT/dist`,
+`127.0.0.1` by default): it forwards `/api/` to `API_URL` with the path unchanged, `/api` included, and the bucket's
+path (`/$S3_BUCKET/`) to `S3_ENDPOINT`, so the browser reaches everything on one port. `release.sh` builds the release the product runs (`OUT/dist`,
 `OUT/serve.mjs` and `OUT/run.sh`, which starts with Node alone). Keep `run.sh`, `serve.mjs` and `release.sh` working.
 Change them only when the product needs another way to start, and `release.sh` also when the leaf's build changes.
 

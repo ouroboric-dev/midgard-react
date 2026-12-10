@@ -34,7 +34,8 @@ This file only adds rules for this leaf. Read `docs/` for the design; this file 
   each may import, and what a view never does.
 - **Call the API through `src/lib/api.ts`,** from a screen's hook or from `src/data`. The client is typed by the
   contract. Never write `fetch` against a URL by hand, and never put a server address in the code: the browser calls
-  `/api`.
+  `/api`. Every path of the contract starts with `/api/`, and the client takes it as it is (`api.GET("/api/healthz")`):
+  that path is the request's path and the API's route, unchanged on the way.
 - **Photo bytes never pass through the API.** Uploads and downloads use presigned URLs the API hands out.
   Thumbnails are made in the browser. Large downloads stream to disk.
 - Handle every state a user can see: loading, empty, error, and the result. Forms validate before they
@@ -78,7 +79,7 @@ This file only adds rules for this leaf. Read `docs/` for the design; this file 
 - `init.sh` installs the packages. `run.sh` starts the leaf: `PORT=3000 ./run.sh` builds the bundle and serves
   it on that port with `serve.mjs`, the leaf's own server (Node's standard library, no package). `serve.mjs`
   listens on `HOST` (default `127.0.0.1`; the product start sets `0.0.0.0` and port 3000), serves `dist/` with
-  `index.html` for a path that names no file, forwards `/api/` to `API_URL` without the prefix, and forwards the
+  `index.html` for a path that names no file, forwards `/api/` to `API_URL` with the path unchanged, and forwards the
   bucket's path (`/$S3_BUCKET/`, `ygg-store` in the product) to `S3_ENDPOINT` unchanged. `run.sh` installs
   nothing. `release.sh` builds the release into `$OUT` (`OUT/dist`, `OUT/serve.mjs` and `OUT/run.sh`) for the
   product start: `OUT=/path ./release.sh`; the release starts with Node alone. Keep `run.sh`, `serve.mjs` and

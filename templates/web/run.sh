@@ -26,7 +26,8 @@ if ! npm run build --silent; then
 fi
 
 # serve.mjs serves dist/ on HOST:PORT (HOST defaults to 127.0.0.1; the product start sets 0.0.0.0). It forwards
-# /api/ to API_URL (default http://localhost:8080) and /$S3_BUCKET/ to S3_ENDPOINT, as delta §9.3 says.
+# /api/ to API_URL (default http://localhost:8080) with the path unchanged and /$S3_BUCKET/ to S3_ENDPOINT, as spec
+# §9.3 says.
 HOST="${HOST:-127.0.0.1}"
 export HOST PORT
 exec node serve.mjs
