@@ -3,7 +3,8 @@
 //   /api/...        to API_URL without the "/api" prefix, with X-Forwarded-Host and X-Forwarded-Proto set;
 //   /<S3_BUCKET>[/..] to S3_ENDPOINT with its method, path, query, body and Host unchanged and no X-Forwarded-*
 //                   header, so that a presigned signature still matches the address the browser used.
-// Any other path answers a file of the bundle, or index.html when it names no file. It reads no secret.
+// Any other path answers a file of the bundle, or index.html when it names no file. A client that leaves before
+// its answer is dropped and never stops the server. It reads no secret.
 import console from "node:console";
 import fs from "node:fs";
 import http from "node:http";
@@ -58,12 +59,17 @@ function forward(req, res, target, urlPath, headers) {
       headers,
     },
     (answer) => {
+      // The client may have gone before the answer came: pipeline throws on a closed response.
+      if (res.destroyed) {
+        answer.destroy();
+        return;
+      }
       res.writeHead(answer.statusCode, answer.statusMessage, hopFree(answer.headers));
       pipeline(answer, res, () => {});
     },
   );
   upstream.on("error", (err) => {
-    if (res.headersSent) {
+    if (res.headersSent || res.destroyed) {
       res.destroy();
       return;
     }
@@ -87,7 +93,13 @@ function sendFile(req, res, file) {
   const type = types[path.extname(file).toLowerCase()] || "application/octet-stream";
   const cache = path.basename(file) === "index.html" ? "no-cache" : "public, max-age=3600";
   const stream = fs.createReadStream(file);
+  // A client that leaves before the file opens stops the read. The file still opens, and pipeline throws on a
+  // closed response, so the open handler answers only a client that is still there.
+  res.once("close", () => stream.destroy());
   stream.once("open", () => {
+    if (res.destroyed) {
+      return;
+    }
     res.writeHead(200, { "content-type": type, "cache-control": cache });
     if (req.method === "HEAD") {
       stream.destroy();
@@ -97,6 +109,11 @@ function sendFile(req, res, file) {
     pipeline(stream, res, () => {});
   });
   stream.once("error", () => {
+    // A read can fail after the headers went out (pipeline then ends the answer), or after the client left.
+    if (res.headersSent || res.destroyed) {
+      res.destroy();
+      return;
+    }
     res.writeHead(404, { "content-type": "text/plain; charset=utf-8" });
     res.end("not found\n");
   });
