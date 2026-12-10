@@ -6,7 +6,7 @@ info:
 servers:
   - url: http://localhost:8080
 paths:
-  /healthz:
+  /api/healthz:
     get:
       operationId: getHealth
       summary: Is the server up

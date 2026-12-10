@@ -1,6 +1,7 @@
 // The web leaf's own server (node:http and node:fs only, no package). It serves the built bundle (DIST, default
 // "dist") on HOST:PORT, and forwards two prefixes:
-//   /api/...        to API_URL without the "/api" prefix, with X-Forwarded-Host and X-Forwarded-Proto set;
+//   /api/...        to API_URL with its path unchanged, /api included (the API serves its routes under /api, as its
+//                   contract names them), with X-Forwarded-Host and X-Forwarded-Proto set;
 //   /<S3_BUCKET>[/..] to S3_ENDPOINT with its method, path, query, body and Host unchanged and no X-Forwarded-*
 //                   header, so that a presigned signature still matches the address the browser used.
 // Any other path answers a file of the bundle, or index.html when it names no file. A client that leaves before
@@ -162,7 +163,7 @@ const server = http.createServer((req, res) => {
     delete headers.host;
     headers["x-forwarded-host"] = req.headers.host || "";
     headers["x-forwarded-proto"] = "http";
-    forward(req, res, apiUrl, `/${url.slice("/api".length).replace(/^\//, "")}`, headers);
+    forward(req, res, apiUrl, url, headers);
     return;
   }
   serveBundle(req, res, pathname);

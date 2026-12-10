@@ -152,7 +152,8 @@ function guard(view) {
     if (url.origin !== appOrigin) return image ? showPlaceholder(route) : route.abort();
     if (image && !inBuild(url.pathname)) return showPlaceholder(route);
     const answer = view.answer;
-    if (answer && request.method() === answer.method && url.pathname.startsWith("/api/") && templateMatches(answer.path, url.pathname.slice("/api".length))) {
+    // The answer's path is the contract's, /api included, as the request's is (change 2026-12-10-api-seam).
+    if (answer && request.method() === answer.method && url.pathname.startsWith("/api/") && templateMatches(answer.path, url.pathname)) {
       return route.continue({ headers: { ...request.headers(), prefer: `code=${answer.status}` } });
     }
     return route.continue();

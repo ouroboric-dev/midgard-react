@@ -2,9 +2,9 @@ import { useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import type { HomeScreen } from "./screen";
 
-/** What /healthz says, as a short sentence. */
+/** What /api/healthz says, as a short sentence. */
 async function readHealth(): Promise<string> {
-  const { data, error, response } = await api.GET("/healthz");
+  const { data, error, response } = await api.GET("/api/healthz");
   if (data) return data.status;
   // 503 is an answer: the server is up and its database is not.
   if (error && response.status === 503) return error.status;

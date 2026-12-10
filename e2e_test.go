@@ -12,6 +12,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/ouroboric-dev/gungnir/schema"
 )
 
 // serve is a stub body that serves HTTP on the port after the option named by flag, until it is killed, and
@@ -157,7 +159,7 @@ exec python3 -m http.server "\$PORT" --bind 127.0.0.1 >/dev/null 2>&1
 EOS
 chmod +x "$out"
 `)
-		stub(t, bin, "node", `echo "node $1 API_URL=$API_URL" >> "`+bin+`/calls.log"`+"\n"+`exec python3 -m http.server "$PORT" --bind 127.0.0.1 >/dev/null 2>&1`+"\n")
+		stub(t, bin, "node", probeStub(bin)+`echo "node $1 API_URL=$API_URL" >> "`+bin+`/calls.log"`+"\n"+`exec python3 -m http.server "$PORT" --bind 127.0.0.1 >/dev/null 2>&1`+"\n")
 		webTools(t, bin, webE2ETools(bin))
 		return bin
 	}
@@ -168,10 +170,15 @@ chmod +x "$out"
 	code, out := script(t, project(bin), bin, "accept-e2e.sh", env...)
 	got := calls(bin)
 	for _, want := range []string{"oasdiff breaking repos/web/contracts/api.openapi.yaml repos/api/openapi.yaml --fail-on ERR", "api PORT=" + strconv.Itoa(apiPort) + " DATABASE_URL=postgres://postgres@127.0.0.1:", "npm ci --ignore-scripts --no-audit --no-fund", "npm ci --ignore-scripts --no-audit --no-fund", "vite build",
-		"API_URL=http://127.0.0.1:" + strconv.Itoa(apiPort), "playwright E2E_URL=http://127.0.0.1:" + strconv.Itoa(appPort)} {
+		"API_URL=http://127.0.0.1:" + strconv.Itoa(apiPort), "probe repos/api/openapi.yaml http://127.0.0.1:" + strconv.Itoa(appPort),
+		"playwright E2E_URL=http://127.0.0.1:" + strconv.Itoa(appPort)} {
 		if !strings.Contains(got, want) {
 			t.Errorf("calls lack %q:\n%s", want, got)
 		}
+	}
+	// The probe calls the API through the web server, so it comes after both are up, and before the specs.
+	if serve, probe, specs := strings.Index(got, "config/serve.mjs"), strings.Index(got, "probe "), strings.Index(got, "playwright "); serve < 0 || probe < serve || specs < probe {
+		t.Errorf("want the web server, then the probe, then playwright:\n%s", got)
 	}
 	if code != 0 {
 		t.Errorf("exit %d\n%s", code, out)
@@ -179,6 +186,22 @@ chmod +x "$out"
 	time.Sleep(300 * time.Millisecond)
 	if listening(apiPort) || listening(appPort) {
 		t.Error("a server the script started was still up when it ended")
+	}
+	// A probe that fails stops the run before the specs, and each line it prints is a failure of the typed result.
+	bin = mk()
+	result := filepath.Join(t.TempDir(), "result.json")
+	lines := "probe: POST /api/auth/signup: answered 404, the same answer as a path with no route\nprobe: GET /api/auth/me: answered 404, the same answer as a path with no route"
+	code, out = script(t, project(bin), bin, "accept-e2e.sh", append(env, "STUB_PROBE_EXIT=1", "STUB_PROBE_OUT="+lines, "YGG_CHECK_RESULT="+result,
+		"PATH="+converterBin(t)+":"+bin+":"+os.Getenv("PATH"))...)
+	if code == 0 || !strings.Contains(out, "POST /api/auth/signup: answered 404") || strings.Contains(calls(bin), "playwright ") {
+		t.Errorf("a failing probe: exit %d, calls %q\n%s", code, calls(bin), out)
+	}
+	if r := acceptResult(t, result, out); len(r.Failures) != 2 || r.Failures[0].Kind != "test" || r.Failures[0].Message != "probe: POST /api/auth/signup: answered 404, the same answer as a path with no route" {
+		t.Errorf("the failures are not the probe's lines, each of kind test: %+v", r.Failures)
+	}
+	time.Sleep(300 * time.Millisecond)
+	if listening(apiPort) || listening(appPort) {
+		t.Error("a server was left up after a failing probe")
 	}
 	// An API whose contract breaks what the web app's copy promises stops it before anything is built.
 	bin = mk()
@@ -270,7 +293,7 @@ exec python3 -m http.server "\$PORT" --bind 127.0.0.1 >/dev/null 2>&1
 EOS
 chmod +x "$out"
 `)
-	stub(t, bin, "node", `echo "node $1 PORT=$PORT HOST=$HOST API_URL=$API_URL S3_ENDPOINT=$S3_ENDPOINT S3_BUCKET=$S3_BUCKET PWD=$PWD" >> "`+bin+`/calls.log"
+	stub(t, bin, "node", probeStub(bin)+`echo "node $1 PORT=$PORT HOST=$HOST API_URL=$API_URL S3_ENDPOINT=$S3_ENDPOINT S3_BUCKET=$S3_BUCKET PWD=$PWD" >> "`+bin+`/calls.log"
 exec python3 -m http.server "$PORT" --bind 127.0.0.1 >/dev/null 2>&1
 `)
 	webTools(t, bin, webE2ETools(bin))
@@ -384,4 +407,37 @@ func TestE2EStoreFlag(t *testing.T) {
 	if got := calls(bin); code != 0 || !strings.Contains(got, "YGG_E2E_STORE=unset") {
 		t.Errorf("accept with no API: exit %d\n%s\n%s", code, out, got)
 	}
+}
+
+// probeStub is the start of a stand-in for node that answers for lib/probe.mjs: it logs the contract and the address
+// it was given, prints STUB_PROBE_OUT and exits STUB_PROBE_EXIT. The converter of a typed result runs with the real
+// node. Any other script falls through to what follows.
+func probeStub(bin string) string {
+	real, err := exec.LookPath("node")
+	if err != nil {
+		real = "node"
+	}
+	return `case "$1" in
+  */lib/probe.mjs)
+    echo "probe $2 $3" >> "` + bin + `/calls.log"
+    [ -z "$STUB_PROBE_OUT" ] || printf '%s\n' "$STUB_PROBE_OUT"
+    exit "${STUB_PROBE_EXIT:-0}" ;;
+  */ygg-check-result.mjs)
+    exec '` + real + `' "$@" ;;
+esac
+`
+}
+
+// acceptResult reads the typed result the acceptance check wrote.
+func acceptResult(t *testing.T, path, out string) schema.CheckResult {
+	t.Helper()
+	b, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatalf("no result at $YGG_CHECK_RESULT: %v\n%s", err, out)
+	}
+	r, err := schema.Decode[schema.CheckResult](schema.ContractCheck, b)
+	if err != nil {
+		t.Fatalf("the result is not a valid ygg.check/v1: %v\n%s", err, b)
+	}
+	return r
 }

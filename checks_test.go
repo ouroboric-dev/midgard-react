@@ -1687,13 +1687,13 @@ info: {title: Example Studio, version: "1"}
 security:
   - bearer: []
 paths:
-  /galleries:
+  /api/galleries:
     get:
       security:
         - key: []
       responses:
         "200": {description: ok}
-  /galleries/{id}:
+  /api/galleries/{id}:
     get:
       responses:
         "200": {description: ok}
@@ -1873,7 +1873,7 @@ func TestScreensArePhotographedInBothModesBesideThePrototype(t *testing.T) {
 		dir, bin := screensLeaf(t, leak)
 		views := []screensView{
 			{ID: "home", Address: "/", Prototype: "home.html"},
-			{ID: "home", State: "expired", Address: "/", Answer: map[string]any{"method": "GET", "path": "/galleries/{id}", "status": 410}, Prototype: "home.html"},
+			{ID: "home", State: "expired", Address: "/", Answer: map[string]any{"method": "GET", "path": "/api/galleries/{id}", "status": 410}, Prototype: "home.html"},
 			{ID: "tall", Address: "/tall", Prototype: "home.html"},
 		}
 		code, out, captures, r := runScreens(t, check, dir, bin, views)
@@ -1932,7 +1932,8 @@ func TestScreensArePhotographedInBothModesBesideThePrototype(t *testing.T) {
 			}
 		}
 		got := calls(bin)
-		if strings.Contains(got, "mock GET /galleries prefer=code") || strings.Count(got, "mock GET /galleries/sample prefer=code=410 -> 410") == 0 ||
+		// The mock is asked for the contract's paths, /api included: the preview server changes nothing of them.
+		if strings.Contains(got, "mock GET /api/galleries prefer=code") || strings.Count(got, "mock GET /api/galleries/sample prefer=code=410 -> 410") == 0 ||
 			strings.Contains(got, "-> 401") {
 			t.Errorf("the mock was asked wrong:\n%s", got)
 		}

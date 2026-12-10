@@ -4,7 +4,7 @@
  */
 
 export interface paths {
-    "/healthz": {
+    "/api/healthz": {
         parameters: {
             query?: never;
             header?: never;

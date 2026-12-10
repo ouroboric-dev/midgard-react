@@ -243,3 +243,38 @@ func TestTheProductsCIRunsTheBoundaryCheck(t *testing.T) {
 		t.Errorf("a view that calls fetch: %v, want the finding at src/screens/home/view.tsx:2\n%s", err, out)
 	}
 }
+
+// The template's copy of the API contract names every path as the browser asks for it and the API serves it, under
+// /api (change 2026-12-10-api-seam): the web server forwards /api/ unchanged, and the client's base is the page's
+// origin, so a path of the contract is the path of the request.
+func TestTheTemplatesContractNamesEveryPathUnderTheAPIPrefix(t *testing.T) {
+	t.Parallel()
+	b, err := os.ReadFile("templates/web/contracts/api.openapi.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	inPaths, n := false, 0
+	for _, line := range strings.Split(string(b), "\n") {
+		switch {
+		case line == "paths:":
+			inPaths = true
+		case inPaths && line != "" && !strings.HasPrefix(line, " "):
+			inPaths = false
+		case inPaths && strings.HasPrefix(line, "  /"):
+			n++
+			if !strings.HasPrefix(line, "  /api/") {
+				t.Errorf("the contract's path %s is not under /api/", strings.TrimSpace(line))
+			}
+		}
+	}
+	if n == 0 {
+		t.Error("the template's contract has no path")
+	}
+	api, err := os.ReadFile("templates/web/src/lib/api.ts")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(api), "baseUrl: window.location.origin,") {
+		t.Error("src/lib/api.ts: the client's base is not the page's origin, so a contract path is not the request's path")
+	}
+}

@@ -21,7 +21,7 @@ function answer(status: number, body: unknown) {
 }
 
 describe("useHome", () => {
-  it("is loading until the API answers, then ready with what /healthz says", async () => {
+  it("is loading until the API answers, then ready with what /api/healthz says", async () => {
     answer(200, { status: "ok" });
     const { result } = renderHome();
     expect(result.current.state).toBe("loading");

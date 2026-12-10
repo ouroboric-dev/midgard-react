@@ -2,8 +2,9 @@
 # The acceptance run of a pointer move (spec §4.5, §9.5): the whole product, as it would be built, on a
 # snapshot of the project in the acceptance sandbox, which has the services of every leaf. It checks that the
 # API still keeps what the web app's copy of the contract promises, builds the API, starts it against
-# Postgres, builds the web app, compares its /styleguide with its design input (the fidelity check, lib/fidelity.sh)
-# and runs its Playwright specs against both. The leaves are at repos/api and repos/web unless
+# Postgres, builds the web app, compares its /styleguide with its design input (the fidelity check, lib/fidelity.sh),
+# calls every operation of the API's contract through the web server (the contract probe, lib/probe.mjs) and runs
+# its Playwright specs against both. The leaves are at repos/api and repos/web unless
 # YGG_API_DIR and YGG_WEB_DIR say otherwise. A product with no server of its own has no API leaf (no folder
 # for it): then the oasdiff, build and start steps are skipped, and the web app runs its specs against a mock
 # of its own copy of the contract (Prism), or against no API when it has no copy. Run in the top folder of the snapshot.
@@ -112,6 +113,13 @@ else
 fi
 pids+=($!)
 wait_for "$app_port" app
+if [ "$has_api" -eq 1 ]; then
+  # The seam between the two leaves, which the leaf's own specs may stand in for (change 2026-12-10-api-seam): every
+  # operation of the API's contract, called through the web server's port with no session, gets an answer the
+  # contract declares, and not the answer of a path with no route. One failure for each operation that does not.
+  echo "== the API answers every operation of its contract through the web server"
+  ygg_lines test "probe: the contract probe failed" node "$(dirname "$0")/lib/probe.mjs" "$api/openapi.yaml" "http://127.0.0.1:$app_port"
+fi
 echo "== playwright"
 # YGG_E2E_STORE=1 tells a spec that a real store is behind /<bucket>/; with no API there is none.
 if ygg_on; then
