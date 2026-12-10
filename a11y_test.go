@@ -29,7 +29,7 @@ func a11yResult(t *testing.T, path, out string) schema.CheckResult {
 	if err != nil {
 		t.Fatalf("the result is not a valid ygg.check/v1: %v\n%s", err, b)
 	}
-	if r.Check != "web-a11y" {
+	if r.Check != "a11y" {
 		t.Errorf("the result is of the check %q", r.Check)
 	}
 	return r
