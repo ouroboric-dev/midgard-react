@@ -223,6 +223,58 @@ func TestServeForwards(t *testing.T) {
 	})
 }
 
+// A client that leaves before its answer does not stop the server: a browser that navigates away mid-load, or a
+// Playwright worker that closes its page, closes the connection before the file opens or the API answers. The
+// server must still answer the next client.
+func TestServeSurvivesClientsThatLeave(t *testing.T) {
+	t.Parallel()
+	dir := copyTemplate(t, "web")
+	if err := os.MkdirAll(filepath.Join(dir, "dist"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "dist/index.html"), []byte("<p>INDEX</p>"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	// The API answers late, so the client has gone when its answer comes.
+	api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		time.Sleep(20 * time.Millisecond)
+		_, _ = io.WriteString(w, `{"ok":true}`)
+	}))
+	defer api.Close()
+	port := startServe(t, dir, "HOST=127.0.0.1", "API_URL="+api.URL)
+	addr := "127.0.0.1:" + strconv.Itoa(port)
+
+	paths := []string{"/", "/account", "/api/me"}
+	var wg sync.WaitGroup
+	for i := range 300 {
+		wg.Add(1)
+		go func(p string) {
+			defer wg.Done()
+			c, err := net.Dial("tcp", addr)
+			if err != nil {
+				return // the server has already gone; the GET below reports it
+			}
+			_, _ = io.WriteString(c, "GET "+p+" HTTP/1.1\r\nHost: x\r\n\r\n")
+			if tc, ok := c.(*net.TCPConn); ok {
+				_ = tc.SetLinger(0) // close with a reset, at once, without reading
+			}
+			c.Close()
+		}(paths[i%len(paths)])
+	}
+	wg.Wait()
+	time.Sleep(300 * time.Millisecond) // the files open and the API answers after the clients have gone
+
+	resp, err := http.Get("http://" + addr + "/")
+	if err != nil {
+		t.Fatalf("after clients left, GET / failed: %v", err)
+	}
+	defer resp.Body.Close()
+	body, _ := io.ReadAll(resp.Body)
+	if resp.StatusCode != 200 || string(body) != "<p>INDEX</p>" {
+		t.Fatalf("after clients left, GET / = %d %q", resp.StatusCode, body)
+	}
+}
+
 func mustGet(t *testing.T, u string) *http.Request {
 	t.Helper()
 	req, err := http.NewRequest("GET", u, nil)
