@@ -187,8 +187,10 @@ func TestEveryCheckWritesATypedResult(t *testing.T) {
 			if err != nil {
 				t.Fatalf("the result is not a valid ygg.check/v1: %v\n%s", err, b)
 			}
-			if r.Check != c.check || r.Passed != c.pass || (r.ExitCode == 0) != c.pass {
-				t.Errorf("result = check %q passed %v exit %d, want %q passed %v with the script's exit %d\n%s", r.Check, r.Passed, r.ExitCode, c.check, c.pass, code, b)
+			// The result carries the name the pack gives the check (pack.yaml: checks), which is the name Odin runs it
+			// by and compares with the result's; the script's file name is not that name.
+			if want := packName(t, c.check+".sh"); r.Check != want || r.Passed != c.pass || (r.ExitCode == 0) != c.pass {
+				t.Errorf("result = check %q passed %v exit %d, want %q passed %v with the script's exit %d\n%s", r.Check, r.Passed, r.ExitCode, want, c.pass, code, b)
 			}
 			if r.ExitCode != code {
 				t.Errorf("exit_code = %d, the script exited %d", r.ExitCode, code)
@@ -289,5 +291,40 @@ func TestAFailedConfigInstallIsNotReportedAsNpmCi(t *testing.T) {
 	}
 	if m := r.Failures[0].Message; strings.Contains(m, "npm ci") || !strings.Contains(m, "tool configs") {
 		t.Errorf("the failure says %q, want the config install", m)
+	}
+}
+
+// packName is the name pack.yaml gives the check whose one command is the script.
+func packName(t *testing.T, script string) string {
+	t.Helper()
+	for name, argv := range loadPack(t).Checks {
+		if len(argv) == 1 && filepath.Base(argv[0]) == script {
+			return name
+		}
+	}
+	t.Fatalf("no check of pack.yaml runs %s", script)
+	return ""
+}
+
+// Every check of the pack writes its result under the name the pack gives it, whether or not a case above runs it:
+// a script is web-<name>.sh, or sets YGG_CHECK_NAME=<name> before it sources lib/result.sh. A result under another
+// name is refused by the engine, and the check's failures then reach the implementer as a fault of the realm.
+func TestEveryCheckOfThePackNamesItsResultAsThePackDoes(t *testing.T) {
+	t.Parallel()
+	for name, argv := range loadPack(t).Checks {
+		if len(argv) != 1 {
+			t.Fatalf("check %s is %v", name, argv)
+		}
+		script := filepath.Base(argv[0])
+		b, err := os.ReadFile(filepath.Join("devcontainer", "checks", script))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(string(b), "lib/result.sh") {
+			continue // it writes no typed result
+		}
+		if script != "web-"+name+".sh" && !strings.Contains(string(b), "\nYGG_CHECK_NAME="+name+"\n") {
+			t.Errorf("check %s runs %s, whose result would not be named %s", name, script, name)
+		}
 	}
 }

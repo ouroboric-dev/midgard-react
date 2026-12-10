@@ -92,13 +92,26 @@ ygg_oasdiff() {
   return "$rc"
 }
 
+# ygg_check_name is the name pack.yaml gives the check, which Odin runs it by and compares with the result's: the
+# script's own name with no "web-" (web-e2e.sh is the check e2e), or YGG_CHECK_NAME when the script sets it, as
+# accept-e2e.sh does.
+ygg_check_name() {
+  if [ -n "${YGG_CHECK_NAME:-}" ]; then
+    printf '%s' "$YGG_CHECK_NAME"
+    return
+  fi
+  local n
+  n="$(basename "$0" .sh)"
+  printf '%s' "${n#web-}"
+}
+
 # ygg_result FORMAT INPUT... writes the result of a script that ended with the exit code in ygg_code, from tool output
 # in the INPUT files (format none: no input, the failures of ygg_pairs). Extra converter flags are in ygg_extra.
 ygg_result() {
   local fmt="$1" args=() ms
   shift
   ms=$(($(date +%s%3N) - ygg_t0))
-  args=(--check "$(basename "$0" .sh)" --exit "$ygg_code" --duration-ms "$ms" --format "$fmt")
+  args=(--check "$(ygg_check_name)" --exit "$ygg_code" --duration-ms "$ms" --format "$fmt")
   [ "$ygg_code" -ne 124 ] || args+=(--timed-out)
   local f
   for f in "$@"; do args+=(--input "$f"); done

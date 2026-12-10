@@ -10,6 +10,8 @@
 set -euo pipefail
 # shellcheck source-path=SCRIPTDIR source=web-configs.sh
 . "$(dirname "$0")/web-configs.sh"
+# The pack names this check accept (pack.yaml), not after the script.
+YGG_CHECK_NAME=accept
 # shellcheck source-path=SCRIPTDIR source=lib/result.sh
 . "$(dirname "$0")/lib/result.sh"
 # shellcheck source-path=SCRIPTDIR source=lib/fidelity.sh

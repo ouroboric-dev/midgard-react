@@ -1417,7 +1417,7 @@ func TestBoundariesApplyOnlyToALeafWhoseMainHoldsTheMark(t *testing.T) {
 		if err != nil {
 			t.Fatalf("the result is not a valid ygg.check/v1: %v\n%s", err, b)
 		}
-		if r.Check != "web-boundaries" || r.ExitCode != code || r.Passed != (code == 0) {
+		if r.Check != "boundaries" || r.ExitCode != code || r.Passed != (code == 0) {
 			t.Errorf("result = check %q passed %v exit %d, the script exited %d\n%s", r.Check, r.Passed, r.ExitCode, code, b)
 		}
 		return code, out, r
@@ -1851,7 +1851,7 @@ func runScreens(t *testing.T, check, dir, bin string, views []screensView, env .
 		if err != nil {
 			t.Fatalf("the result is not a valid ygg.check/v1: %v\n%s", err, b)
 		}
-		if r.Check != "web-screens" {
+		if r.Check != "screens" {
 			t.Errorf("the result is of the check %q", r.Check)
 		}
 	} else {

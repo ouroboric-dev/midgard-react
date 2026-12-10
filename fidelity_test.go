@@ -88,7 +88,7 @@ func TestFidelityBuildsWithTheBakedToolsAndWritesAFailureForEachDifference(t *te
 			if err != nil {
 				t.Fatalf("not a valid ygg.check/v1: %v\n%s", err, b)
 			}
-			if r.Check != "web-fidelity" || r.Passed != c.pass {
+			if r.Check != "fidelity" || r.Passed != c.pass {
 				t.Errorf("result: %s", b)
 			}
 			if c.pass {
