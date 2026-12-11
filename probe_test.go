@@ -81,14 +81,16 @@ func probeWeb(t *testing.T, api *httptest.Server, rewrite func(string) string) *
 
 func unchanged(p string) string { return p }
 
-// runProbe runs the probe on the contract through the web server, and returns its exit code and output.
-func runProbe(t *testing.T, probe, contract, web string) (int, string) {
+// runProbe runs the probe on the contract through the web server, with the given extra environment (KEY=value), and
+// returns its exit code and output.
+func runProbe(t *testing.T, probe, contract, web string, env ...string) (int, string) {
 	t.Helper()
 	path := filepath.Join(t.TempDir(), "openapi.yaml")
 	if err := os.WriteFile(path, []byte(contract), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	cmd := exec.Command("node", probe, path, web)
+	cmd.Env = append(os.Environ(), env...)
 	out, err := cmd.CombinedOutput()
 	if err != nil {
 		if ee, ok := err.(*exec.ExitError); ok {
@@ -179,6 +181,47 @@ func TestTheContractProbe(t *testing.T) {
 		t.Cleanup(web.Close)
 		code, out := runProbe(t, probe, probeContract, web.URL)
 		if code != 1 || !strings.Contains(out, "probe: a path with no route, GET /api/ygg-probe-no-route, answered 200, not 404") {
+			t.Errorf("exit %d\n%s", code, out)
+		}
+	})
+
+	// A binding contract (change 2026-12-12-binding-contract-and-scenarios, CS-T06): the whole contract is there from
+	// the first task, and Odin gives the operations built so far in YGG_OPERATIONS. The probe calls only those, so an
+	// operation that no task has built yet, and that has no route, does not fail the move.
+	t.Run("with the built operations, passes an operation with no route that is not built yet", func(t *testing.T) {
+		t.Parallel()
+		routes := map[string]int{"GET /api/healthz": 200, "POST /api/things": 401}
+		web := probeWeb(t, probeAPI(t, routes), unchanged)
+		for _, list := range []string{"getHealth,createThing", "getHealth, createThing", "createThing getHealth"} {
+			code, out := runProbe(t, probe, probeContract, web.URL, "YGG_OPERATIONS="+list)
+			if code != 0 || !strings.Contains(out, "the 2 built operations of the contract answered as it declares") ||
+				!strings.Contains(out, "1 not built yet was not called: getThing") || strings.Contains(out, "GET /api/things/{id}:") {
+				t.Errorf("list %q: exit %d\n%s", list, code, out)
+			}
+		}
+		// Without the list, or with an empty one, the same API fails, as before.
+		for _, env := range [][]string{nil, {"YGG_OPERATIONS="}} {
+			if code, out := runProbe(t, probe, probeContract, web.URL, env...); code != 1 || !strings.Contains(out, "probe: GET /api/things/{id}: answered 404, the same answer as a path with no route") {
+				t.Errorf("env %q: exit %d\n%s", env, code, out)
+			}
+		}
+	})
+
+	t.Run("with the built operations, still fails a built one with no route", func(t *testing.T) {
+		t.Parallel()
+		routes := map[string]int{"GET /api/healthz": 200, "POST /api/things": 401}
+		web := probeWeb(t, probeAPI(t, routes), unchanged)
+		code, out := runProbe(t, probe, probeContract, web.URL, "YGG_OPERATIONS=getHealth,getThing")
+		if code != 1 || !strings.Contains(out, "probe: GET /api/things/{id}: answered 404, the same answer as a path with no route") || strings.Count(out, "\n") != 1 {
+			t.Errorf("exit %d\n%s", code, out)
+		}
+	})
+
+	t.Run("with the built operations, fails one the contract lacks", func(t *testing.T) {
+		t.Parallel()
+		web := probeWeb(t, probeAPI(t, probeRoutes), unchanged)
+		code, out := runProbe(t, probe, probeContract, web.URL, "YGG_OPERATIONS=getHealth,createThing,getThing,deleteThing")
+		if code != 1 || !strings.Contains(out, "probe: the run built deleteThing, which is no operation of the API's contract") || strings.Count(out, "\n") != 1 {
 			t.Errorf("exit %d\n%s", code, out)
 		}
 	})

@@ -116,7 +116,8 @@ wait_for "$app_port" app
 if [ "$has_api" -eq 1 ]; then
   # The seam between the two leaves, which the leaf's own specs may stand in for (change 2026-12-10-api-seam): every
   # operation of the API's contract, called through the web server's port with no session, gets an answer the
-  # contract declares, and not the answer of a path with no route. One failure for each operation that does not.
+  # contract declares, and not the answer of a path with no route. One failure for each operation that does not. In a
+  # run with a binding contract, Odin's YGG_OPERATIONS reaches the probe, which then calls only the built operations.
   echo "== the API answers every operation of its contract through the web server"
   ygg_lines test "probe: the contract probe failed" node "$(dirname "$0")/lib/probe.mjs" "$api/openapi.yaml" "http://127.0.0.1:$app_port"
 fi
