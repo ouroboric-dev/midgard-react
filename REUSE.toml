@@ -31,9 +31,23 @@ precedence = "override"
 SPDX-FileCopyrightText = "2023 The Young Serif Project Authors (https://github.com/noirblancrouge/YoungSerif)"
 SPDX-License-Identifier = "OFL-1.1"
 
-# Each reference page embeds both fonts.
+# The icon set of the first fixture design input: Material Symbols 0.50.0 (@material-symbols/svg-400), outline, as
+# Asgard's icons-fetch copies it, with its licence file.
 [[annotations]]
-path = ["testdata/design-input/reference/playground.html", "testdata/design-input-alt/reference/playground.html"]
+path = ["testdata/design-input/icons/**"]
+precedence = "override"
+SPDX-FileCopyrightText = "Google LLC (https://github.com/google/material-design-icons)"
+SPDX-License-Identifier = "Apache-2.0"
+
+# Each reference page embeds both fonts; the first also shows icons of its set.
+[[annotations]]
+path = ["testdata/design-input/reference/playground.html"]
+precedence = "override"
+SPDX-FileCopyrightText = ["2026 Bruno Guilhermo de Barros Valério", "2022 The Figtree Project Authors", "2023 The Young Serif Project Authors", "Google LLC"]
+SPDX-License-Identifier = "AGPL-3.0-only AND OFL-1.1 AND Apache-2.0"
+
+[[annotations]]
+path = ["testdata/design-input-alt/reference/playground.html"]
 precedence = "override"
 SPDX-FileCopyrightText = ["2026 Bruno Guilhermo de Barros Valério", "2022 The Figtree Project Authors", "2023 The Young Serif Project Authors"]
 SPDX-License-Identifier = "AGPL-3.0-only AND OFL-1.1"

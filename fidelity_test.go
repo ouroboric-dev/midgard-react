@@ -346,7 +346,8 @@ var drifts = []struct {
 	{"real error", `.ui-field [data-part="control"][aria-invalid="true"]:not(.ui-field[data-state="error"] *) { border-top-color: rgb(13, 14, 15); }`, "field control", "error (real attribute)", "border-top-color"},
 	{"placeholder", `.ui-field [data-part="control"]::placeholder { color: rgb(16, 17, 18); }`, "field placeholder", "default", "color"},
 	{"label", `.ui-field label { color: rgb(19, 20, 21); }`, "field label", "default", "color"},
-	{"icon", `.ui-icon[data-variant="outline"] * { stroke-width: 5; }`, "icon outline path", "default", "stroke-width"},
+	// The first fixture has an icon set, so its icons are compared by name (B-399).
+	{"icon", `.ui-icon[data-icon="check"] { color: rgb(22, 23, 24); }`, "icon check", "default", "color"},
 	// The layout classes and the checkbox in a field (UI-Q07): compared with the reference's own, which the check puts
 	// in the same state (data-width, data-gap, the control's type).
 	{"page frame", `.ds-page { padding-left: 3px; }`, "page", "default", "padding-left"},
@@ -360,7 +361,7 @@ var drifts = []struct {
 	{"radio row", `.ui-field:has(> [type="radio"]) { display: grid; }`, "field radio", "default", "display"},
 	{"hidden", `.ui-message[data-variant="bar"][data-tone="crit"] { display: none; }`, "message bar crit", "default", "specimen"},
 	{"see-through", `.ui-message[data-variant="bar"][data-tone="ok"] { opacity: 0; }`, "message bar ok", "default", "specimen"},
-	{"off the page", `.ui-icon[data-variant="filled"] { position: absolute; left: -9999px; }`, "icon filled", "default", "specimen"},
+	{"off the page", `.ui-icon[data-icon="star"] { position: absolute; left: -9999px; }`, "icon star", "default", "specimen"},
 }
 
 // A product that differs from the reference fails, with a finding for each difference. The product's own script
@@ -477,7 +478,7 @@ export const kept: string = "error";`)
 	})
 	t.Run("nothing else", func(t *testing.T) {
 		// A radio button's row drawn as a grid stretches the radio button too.
-		touched := map[string]bool{"logo": true, "mark": true, "field radio control": true, "icon filled path": true, "message tint ok": true, "image borderless": true, "navigation left": true, "field": true, "field label": true, "field control": true, "field error": true, "field placeholder": true}
+		touched := map[string]bool{"logo": true, "mark": true, "field radio control": true, "message tint ok": true, "image borderless": true, "navigation left": true, "field": true, "field label": true, "field control": true, "field error": true, "field placeholder": true}
 		for _, d := range drifts {
 			touched[d.component] = true
 		}
