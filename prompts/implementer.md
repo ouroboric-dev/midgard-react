@@ -67,6 +67,11 @@ Then build:
   them sets a space, write no margin or gap of your own.
 - **Place a logo or a mark with `Logo`** (src/components/ui/logo.tsx; `mark` for the mark) and in no other way. The
   prototype names the light file; `Logo` shows the file of the mode. Never write an `<img>` of a logo file.
+- **Draw an icon with `Icon`, by the prototype's name**: where the prototype has `<svg data-icon="check">` (its
+  `data-icon` is the name), write `<Icon name="check" />` (src/components/ui/icon.tsx), with a `label` when no text
+  beside it says what it means. It draws the company's icon from design/icons/ in the text colour. You never draw an
+  icon by hand and never add an icon library: the factory checks that each icon of the prototype is in the built page by name, and refuses an icon
+  library. If the screen needs an icon the company's set lacks, ask for it in your answer and leave it out.
 - **Build each screen of your task at the address that `ui.md` gives it**, with a route of the app's router that
   matches that address. After your task, the factory opens each of those addresses in a browser, in light and dark, at
   three widths, beside the screen's prototype, and photographs both; an address that no route matches is a finding.

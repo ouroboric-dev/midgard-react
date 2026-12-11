@@ -6,6 +6,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -261,5 +262,30 @@ func TestDepsFailsWhenTheAuditListCannotBeRead(t *testing.T) {
 	code, out := script(t, dir, bin, "web-deps.sh")
 	if code == 0 || strings.Contains(calls(bin), "osv-scanner") || strings.Contains(calls(bin), "npm audit") {
 		t.Errorf("exit %d, calls %q: a failing audit list let the rung pass\n%s", code, calls(bin), out)
+	}
+}
+
+// A web leaf draws the company's icons with the template's Icon (change product-icons): an icon library in package.json
+// is another set than the company's, and the policy refuses it, naming Icon.
+func TestDepsRefusesAnIconLibrary(t *testing.T) {
+	t.Parallel()
+	for _, name := range []string{"lucide-react", "react-icons", "@heroicons/react", "@phosphor-icons/react", "@tabler/icons-react",
+		"@mui/icons-material", "@radix-ui/react-icons", "@fortawesome/react-fontawesome"} {
+		dir := depsLeaf(t, `"dependencies":{"react":"19.3.0",`+strconv.Quote(name)+`:"1.2.3"}`,
+			map[string]string{"node_modules/react": "19.3.0", "node_modules/" + name: "1.2.3"})
+		bin := stubs(t, "osv-scanner")
+		webTools(t, bin, nil)
+		code, out := script(t, dir, bin, "web-deps.sh")
+		if code == 0 || !strings.Contains(out, name+" is an icon library") || !strings.Contains(out, "Icon") {
+			t.Errorf("%s: exit %d\n%s", name, code, out)
+		}
+	}
+	// A package whose name only contains "icons" is not refused.
+	dir := depsLeaf(t, `"dependencies":{"react":"19.3.0","favicons-lite":"1.2.3"}`,
+		map[string]string{"node_modules/react": "19.3.0", "node_modules/favicons-lite": "1.2.3"})
+	bin := stubs(t, "osv-scanner")
+	webTools(t, bin, nil)
+	if code, out := script(t, dir, bin, "web-deps.sh"); code != 0 {
+		t.Errorf("favicons-lite: exit %d\n%s", code, out)
 	}
 }

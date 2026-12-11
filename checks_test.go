@@ -1717,7 +1717,7 @@ body{margin:0;min-height:500px}
 .s{float:left;width:100px;height:100px;background:#888}
 .i{float:left;width:50px;height:50px;display:block}
 </style></head><body><main id="m"></main><script>
-window.__TSR_ROUTER__ = { basepath: "", routesByPath: { "/": {}, "/galleries/$id": {}, "/old": {}, "/new": {}, "/tall": {}, "/leak": {}, "/hang": {}, "/boom": {}, "/settings": {}, "/account": {}, "/vault": {}, "/login": {} } };
+window.__TSR_ROUTER__ = { basepath: "", routesByPath: { "/": {}, "/galleries/$id": {}, "/old": {}, "/new": {}, "/tall": {}, "/leak": {}, "/hang": {}, "/boom": {}, "/settings": {}, "/account": {}, "/vault": {}, "/login": {}, "/icons": {} } };
 const p = location.pathname, m = document.getElementById("m");
 const colour = (s) => (s === 200 ? "#0a0" : s === 410 ? "#f80" : "#e00");
 function block(url, id) {
@@ -1736,6 +1736,11 @@ else if (p === "/leak") {
   for (const src of ["/logo.png", "/missing.png", L + "/img.png"]) { const i = new Image(); i.className = "i"; i.src = src; m.appendChild(i); }
   const s = document.createElement("script"); s.src = L + "/x.js"; document.head.appendChild(s);
   const f = document.createElement("iframe"); f.src = L + "/frame"; document.body.appendChild(f);
+}
+else if (p === "/icons") {
+  // The company's icons, by name, as the template's Icon draws them: two sections, and the sun outside any.
+  m.innerHTML = '<section aria-label="Uploads"><svg data-icon="check"></svg></section>' +
+    '<section><h2>Actions</h2><svg data-icon="trash"></svg><svg data-icon="star"></svg></section><svg data-icon="sun"></svg>';
 }
 else if (p === "/hang") { while (true) {} }
 else if (p === "/settings" || p === "/account" || p === "/vault") {
@@ -1858,6 +1863,35 @@ func runScreens(t *testing.T, check, dir, bin string, views []screensView, env .
 		t.Fatalf("no result at $YGG_CHECK_RESULT: %v\n%s", err, out)
 	}
 	return code, out, captures, r
+}
+
+// The icons of a screen's prototype are in its built page, by name, in the same section (change product-icons): a
+// section is known by its label, or its first heading. An icon of a section the built page does not have is looked
+// for in the whole page. More icons in the built page are no finding.
+func TestScreensFindEachIconOfThePrototypeInTheBuiltPage(t *testing.T) {
+	t.Parallel()
+	check := a11yImage(t)
+	dir, bin := screensLeaf(t, 1)
+	put(t, dir, map[string]string{".ygg-inputs/ui-design/ui/icons.html": `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Icons</title></head><body><main>
+<section aria-label="Uploads"><svg data-icon="check" viewBox="0 0 1 1"></svg><svg data-icon="upload" viewBox="0 0 1 1"></svg></section>
+<section><h2>Actions</h2><svg data-icon="trash" viewBox="0 0 1 1"></svg></section>
+<section aria-label="Theme"><svg data-icon="sun" viewBox="0 0 1 1"></svg><svg data-icon="moon" viewBox="0 0 1 1"></svg></section>
+</main></body></html>`})
+	code, out, _, r := runScreens(t, check, dir, bin, []screensView{{ID: "icons", Address: "/icons", Prototype: "icons.html"}})
+	got := messages(r)
+	if code == 0 || r.Passed {
+		t.Fatalf("exit %d: want findings\n%s\n%s", code, got, out)
+	}
+	for _, want := range []string{`the prototype's icon "upload" in the section "Uploads" is not in the built page`, `the prototype's icon "moon" in the section "Theme" is not in the built page`} {
+		if !strings.Contains(got, want) || !strings.Contains(got, `<Icon name=`) {
+			t.Errorf("want the finding %q\n%s", want, got)
+		}
+	}
+	for _, not := range []string{`"check"`, `"trash"`, `"sun"`, `"star"`} {
+		if strings.Contains(got, "icon "+not) {
+			t.Errorf("a finding names the icon %s, which the built page has where it should be\n%s", not, got)
+		}
+	}
 }
 
 func TestScreensArePhotographedInBothModesBesideThePrototype(t *testing.T) {

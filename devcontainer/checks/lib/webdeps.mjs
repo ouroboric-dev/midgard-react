@@ -21,6 +21,16 @@ const readJSON = (path) => {
   }
 };
 
+// iconLibraries are icon sets a web leaf must not depend on: it draws the company's icons, from design/icons/, with the
+// template's Icon (change product-icons). A name ending in "/" is a scope: every package in it.
+const iconLibraries = [
+  "lucide-react", "lucide", "react-icons", "react-feather", "feather-icons", "@heroicons/", "@phosphor-icons/", "phosphor-react",
+  "@tabler/icons-react", "@tabler/icons", "@mui/icons-material", "@radix-ui/react-icons", "@fortawesome/", "@iconify/",
+  "@material-symbols/", "@fluentui/react-icons", "@carbon/icons-react", "iconoir-react", "ionicons", "@hugeicons/", "@mingcute/",
+  "remixicon", "@remixicon/", "react-bootstrap-icons", "bootstrap-icons",
+];
+const isIconLibrary = (name) => iconLibraries.some((l) => (l.endsWith("/") ? name.startsWith(l) : name === l));
+
 const plain = /^(\d+)\.(\d+)\.(\d+)$/;
 const pinned = /^~?(\d+)\.(\d+)\.(\d+)$/;
 
@@ -56,6 +66,10 @@ function check(p) {
   for (const section of ["dependencies", "devDependencies", "optionalDependencies"]) {
     for (const [name, spec] of Object.entries(pkg[section] ?? {})) {
       if (!pinned.test(spec)) problems.push(`package.json: ${name} ${spec} is not pinned to a minor line (x.y.z or ~x.y.z)`);
+      if (isIconLibrary(name)) {
+        problems.push(`package.json: ${name} is an icon library; draw the company's icons with Icon (src/components/ui/icon.tsx), ` +
+          "and ask for an icon the company's set lacks");
+      }
     }
   }
   // npm ci prefers npm-shrinkwrap.json to package-lock.json, and the rungs protect only the latter's reader here.

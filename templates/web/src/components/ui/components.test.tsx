@@ -28,9 +28,7 @@ describe("the base components", () => {
         <Message tone="ok">Sent.</Message>
         <Navigation name="Example Studio" aria-label="Main" />
         <Image src="/a.jpg" alt="A picture" />
-        <Icon>
-          <path d="M1 1h20" />
-        </Icon>
+        <Icon name="check" />
       </>,
     );
     for (const [component, key] of [
@@ -122,12 +120,8 @@ describe("the base components", () => {
   it("hide an icon from readers unless it has a name", () => {
     render(
       <>
-        <Icon>
-          <path d="M1 1h20" />
-        </Icon>
-        <Icon label="Favourite" alone>
-          <path d="M1 1h20" />
-        </Icon>
+        <Icon name="check" />
+        <Icon name="heart" label="Favourite" alone />
       </>,
     );
     expect(document.querySelector('[data-component="icon"]')).toHaveAttribute("aria-hidden", "true");

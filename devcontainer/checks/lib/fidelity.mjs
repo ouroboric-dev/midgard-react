@@ -128,11 +128,25 @@ for (const v of ["left", "centre"]) {
 for (const v of ["borderless", "rounded", "framed"]) {
   drawn(`image ${v}`, "default", { root: own("image", v, "default") }, { section: "Images", root: `.ds-image[data-variant="${v}"]` });
 }
-for (const v of ["outline", "filled"]) {
-  const reference = { section: "Icons", root: `.ds-icon[data-variant="${v}"]` };
-  const product = { root: own("icon", v, "default") };
-  drawn(`icon ${v}`, "default", product, reference, { names: [...props, ...size] });
-  drawn(`icon ${v} path`, "default", { ...product, part: "path" }, { ...reference, part: "path" }, { names: [...props, ...size] });
+
+// The icons follow the reference page. Before the company chooses its set, it shows a drawn star in each variant, and
+// so does /styleguide. After, it shows the company's icons by name (data-icon), each its own file in the text colour:
+// each is compared by name, its colour and size; the file's own paint is the company's, not a recipe's.
+function iconSpecimens(html) {
+  const named = [...new Set([...html.matchAll(/class="ds-icon" data-icon="([a-z0-9-]+)"/g)].map((m) => m[1]))];
+  if (named.length > 0) {
+    for (const name of named) {
+      drawn(`icon ${name}`, "default", { root: `[data-component="icon"][data-icon="${name}"][data-state="default"]` },
+        { section: "Icons", root: `.ds-icon[data-icon="${name}"]` }, { names: ["color", ...size] });
+    }
+    return;
+  }
+  for (const v of ["outline", "filled"]) {
+    const reference = { section: "Icons", root: `.ds-icon[data-variant="${v}"]` };
+    const product = { root: own("icon", v, "default") };
+    drawn(`icon ${v}`, "default", product, reference, { names: [...props, ...size] });
+    drawn(`icon ${v} path`, "default", { ...product, part: "path" }, { ...reference, part: "path" }, { names: [...props, ...size] });
+  }
 }
 
 // A checkbox or a radio button in a field keeps its own size, beside its label. The reference page shows none: its
@@ -516,6 +530,7 @@ async function main(leaf, out, before) {
     return finish(0);
   }
   gapSpecimens(drawing.html);
+  iconSpecimens(drawing.html);
   const files = logoFiles(leaf, report);
 
   // The library of the image's browser, from the a11y project baked beside the checks. Not from beside node: in a run

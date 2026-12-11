@@ -210,6 +210,28 @@ func TestPromptNamesTheLayoutClassesAndTheLogo(t *testing.T) {
 	}
 }
 
+// The icons (change product-icons): a prototype names the company's icon with <svg data-icon>, and the implementer
+// draws it with Icon by the same name, never by hand and never from a library; a missing icon is asked for.
+func TestPromptNamesTheCompanysIcons(t *testing.T) {
+	t.Parallel()
+	flat := strings.Join(strings.Fields(prompt(t, "implementer.md")), " ")
+	for _, want := range []string{"`data-icon`", "`<Icon name=", "src/components/ui/icon.tsx", "design/icons/", "never draw an icon by hand", "icon library", "ask for"} {
+		if !strings.Contains(flat, want) {
+			t.Errorf("prompts/implementer.md does not say %q", want)
+		}
+	}
+	agents, err := os.ReadFile(filepath.Join("templates", "web", "AGENTS.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	flat = strings.Join(strings.Fields(string(agents)), " ")
+	for _, want := range []string{"`<Icon name=", "design/icons/", "icon library", "ask for"} {
+		if !strings.Contains(flat, want) {
+			t.Errorf("templates/web/AGENTS.md does not say %q", want)
+		}
+	}
+}
+
 // A task that disagrees with the leaf's rules (given-up-tasks GU-T04b, spec §9.4): the rules win, and the
 // implementer names the disagreement in its answer, so a reviewer and the operator can see it.
 func TestPromptSaysTheLeafsRulesWinOverTheTask(t *testing.T) {

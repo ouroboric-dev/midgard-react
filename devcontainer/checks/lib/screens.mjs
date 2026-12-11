@@ -22,6 +22,10 @@
 // placeholder picture. A request for anything that is not a file under that folder is refused (another origin, a file
 // address, "..", a link that leads out), a picture too, and a page that asks to go elsewhere stays.
 //
+// The icons of the prototype (svg data-icon, the company's icons by name) must be in the built page, in the same section,
+// known by its label or its first heading; an icon of a section the built page does not have is looked for in the whole
+// page (change product-icons). They are read once a view, in light mode at the widest width.
+//
 // A page that does not settle within YGG_SCREENS_PAGE_MS (20 s) is a finding, and the whole run ends within 5 minutes.
 import console from "node:console";
 import fs from "node:fs";
@@ -284,6 +288,36 @@ const headOf = (view, mode, width, side) => [`screen ${view.id}`, `state ${view.
 
 // built takes the built page's picture. It says whether the address is one of the router's routes, and takes no
 // picture when it is not.
+// iconsIn runs in a page: each icon named by data-icon, with the section it is in, known by its label or its first
+// heading ("" outside any).
+function iconsIn() {
+  const sectionOf = (el) => {
+    const s = el.closest("section, aside, nav, header, footer, form, article");
+    if (!s) return "";
+    const label = s.getAttribute("aria-label") ?? s.querySelector("h1, h2, h3, h4, h5, h6")?.textContent ?? "";
+    return label.replace(/\s+/g, " ").trim();
+  };
+  return [...document.querySelectorAll("[data-icon]")].map((el) => [sectionOf(el), el.getAttribute("data-icon") ?? ""]);
+}
+
+// sameIcons finds each icon of the prototype in the built page: in the same section when the built page has one by
+// that name, and anywhere in the page otherwise.
+function sameIcons(label, built, prototype) {
+  const sections = new Set(built.map(([section]) => section));
+  const seen = new Set();
+  for (const [section, name] of prototype) {
+    const key = `${section}\u0000${name}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const found = sections.has(section) ? built.some(([s, n]) => s === section && n === name) : built.some(([, n]) => n === name);
+    if (!found) {
+      const where = section ? `in the section ${JSON.stringify(tame(section, 60))}` : "outside any section";
+      find(`screens: ${label}: the prototype's icon ${JSON.stringify(tame(name, 40))} ${where} is not in the built page; ` +
+        `draw it with <Icon name=${JSON.stringify(tame(name, 40))} /> (src/components/ui/icon.tsx)`);
+    }
+  }
+}
+
 async function built(view, mode, width, routed) {
   const context = await browser.newContext({ colorScheme: mode, reducedMotion: "reduce", viewport: { width, height: 900 }, serviceWorkers: "block", acceptDownloads: false });
   try {
@@ -320,7 +354,7 @@ async function built(view, mode, width, routed) {
         parts.push(`address ${tame(view.address, 80)}, shown at ${tame(shown, 80)}`);
       }
       if (errors > 0) parts.push(`${errors} ${errors === 1 ? "error" : "errors"}`);
-      return { shot, parts };
+      return { shot, parts, icons: await tab.evaluate(iconsIn) };
     });
   } finally {
     await close(context);
@@ -348,7 +382,7 @@ async function prototyped(view, html, mode, width) {
       await tab.goto(`${prototypeOrigin}/`, { waitUntil: "load", timeout: pageMs });
       // With scripts off, the page can still be told its mode from outside.
       const height = await tab.evaluate(settlePrototype, mode);
-      return { shot: await photograph(tab, width, height), parts: headOf(view, mode, width, "prototype") };
+      return { shot: await photograph(tab, width, height), parts: headOf(view, mode, width, "prototype"), icons: await tab.evaluate(iconsIn) };
     });
   } finally {
     await close(context);
@@ -373,14 +407,18 @@ async function run(list) {
     const label = view.state ? `${view.id} (state ${view.state})` : view.id;
     const html = prototypeOf(view);
     const routed = { value: undefined };
+    const icons = { built: null, prototype: null };
+    const widest = widths[widths.length - 1];
     let builtOk = true;
     for (const mode of modes) {
       for (const width of widths) {
         if (builtOk) {
           try {
             const taken = await built(view, mode, width, routed);
-            if (taken) keep(view, nameOf(view, mode, width, "built"), await compose(taken.shot, width, taken.parts), taken.parts.join(" | "));
-            else builtOk = false;
+            if (taken) {
+              keep(view, nameOf(view, mode, width, "built"), await compose(taken.shot, width, taken.parts), taken.parts.join(" | "));
+              if (mode === modes[0] && width === widest) icons.built = taken.icons;
+            } else builtOk = false;
           } catch (e) {
             builtOk = false;
             const why = e instanceof Stuck || e?.name === "TimeoutError" ? `the page did not settle in ${Math.round(pageMs / 1000)} s` : `the page could not be photographed: ${tame(e?.message ?? e, 300)}`;
@@ -391,11 +429,13 @@ async function run(list) {
         try {
           const taken = await prototyped(view, html, mode, width);
           keep(view, nameOf(view, mode, width, "prototype"), await compose(taken.shot, width, taken.parts), taken.parts.join(" | "));
+          if (mode === modes[0] && width === widest) icons.prototype = taken.icons;
         } catch (e) {
           find(`screens: ${label}: the prototype could not be photographed: ${tame(e?.message ?? e, 300)} (${mode}, ${width}px)`);
         }
       }
     }
+    if (icons.built && icons.prototype) sameIcons(label, icons.built, icons.prototype);
   }
 }
 

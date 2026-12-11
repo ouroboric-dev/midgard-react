@@ -8,6 +8,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"reflect"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -165,7 +166,14 @@ for (const v of ["left", "centre"]) {
 for (const v of ["borderless", "rounded", "framed"]) {
   at("image/" + v, own("image", v, "default"), { section: "Images", selector: '.ds-image[data-variant="' + v + '"]' });
 }
-for (const v of ["outline", "filled"]) {
+// A company with an icon set (ICONS, the names the reference shows) has its icons compared by name, in colour and
+// size; one with none has the drawn star in each variant.
+const icons = (process.env.ICONS || "").split(",").filter(Boolean);
+for (const name of icons) {
+  at("icon/" + name, '[data-component="icon"][data-icon="' + name + '"][data-state="default"]',
+    { section: "Icons", selector: '.ds-icon[data-icon="' + name + '"]' }, { only: ["color", "width", "height"] });
+}
+for (const v of icons.length ? [] : ["outline", "filled"]) {
   const ref = { section: "Icons", selector: '.ds-icon[data-variant="' + v + '"]' };
   at("icon/" + v, own("icon", v, "default"), ref, { size: true });
   at("icon/" + v + "/path", own("icon", v, "default") + " path", { ...ref, inner: "path" });
@@ -324,12 +332,12 @@ func TestTheStyleguideShowsEveryComponentAsTheReferenceDoes(t *testing.T) {
 				t.Fatal(err)
 			}
 			var got seenComponents
-			probePage(t, dir, app, componentsProbe, []string{"REFERENCE=file://" + reference}, &got)
+			probePage(t, dir, app, componentsProbe, []string{"REFERENCE=file://" + reference, "ICONS=" + strings.Join(referenceIcons(t, reference), ",")}, &got)
 			if len(got.Outside) != 0 || len(got.Errors) != 0 {
 				t.Errorf("requests to another server: %v; page errors: %v", got.Outside, got.Errors)
 			}
 			compareWithReference(t, got)
-			variantsDiffer(t, got)
+			variantsDiffer(t, got, len(referenceIcons(t, reference)) > 0)
 			for component, key := range map[string]string{"button": "button", "link": "link", "card": "card", "message": "message",
 				"navigation": "nav", "image": "image", "icon": "icons"} {
 				if got.Chosen[component] != tok.Components[key] {
@@ -501,7 +509,7 @@ func TestEveryPressablePartAnswersHoverAndPress(t *testing.T) {
 }
 
 // variantsDiffer takes the fingerprint of each variant (every part of it) and of each state, and wants no two alike.
-func variantsDiffer(t *testing.T, got seenComponents) {
+func variantsDiffer(t *testing.T, got seenComponents, iconSet bool) {
 	t.Helper()
 	print := func(prefix string) string {
 		t.Helper()
@@ -548,7 +556,9 @@ func variantsDiffer(t *testing.T, got seenComponents) {
 		}
 		distinct("navigation variants", at+"navigation/left", at+"navigation/centre")
 		distinct("image variants", at+"image/borderless", at+"image/rounded", at+"image/framed")
-		distinct("icon variants", at+"icon/outline", at+"icon/filled")
+		if !iconSet {
+			distinct("icon variants", at+"icon/outline", at+"icon/filled")
+		}
 		for _, v := range []string{"filled", "outlined", "soft"} {
 			b := at + "button/" + v + "/"
 			distinct("button states", b+"default", b+"hover", b+"active", b+"focus", b+"disabled")
@@ -561,4 +571,18 @@ func variantsDiffer(t *testing.T, got seenComponents) {
 	if got.Seen["light/390/button/filled/default"]["product"]["background-color"] == got.Seen["dark/390/button/filled/default"]["product"]["background-color"] {
 		t.Error("the dark mode draws the filled button as the light one")
 	}
+}
+
+// referenceIcons are the company's icons that the reference page shows, by name; none before the company chose a set.
+func referenceIcons(t *testing.T, page string) []string {
+	t.Helper()
+	b, err := os.ReadFile(page)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var names []string
+	for _, m := range regexp.MustCompile(`class="ds-icon" data-icon="([a-z0-9-]+)"`).FindAllStringSubmatch(string(b), -1) {
+		names = append(names, m[1])
+	}
+	return names
 }

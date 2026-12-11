@@ -17,7 +17,7 @@ import (
 // byte order of the paths, as path, NUL, length, NUL, bytes. Odin's own run records this value in its ledger.
 const (
 	fixtureHash    = "8e42faeabc6afb1c02c873927e960ca0084591b39399aef5e5cc56371587b164"
-	fixtureAltHash = "1f7a3ee8189e97bc0d67bc366a2a1d3334a33001e5bd4ce358a4f87c2c72a9be"
+	fixtureAltHash = "0bf5172b1956a0c43975b684998242486cebe826d069be979ce87c7291e42928"
 )
 
 const designEnv = "YGG_DESIGN_SHA256"
