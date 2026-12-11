@@ -10,6 +10,29 @@ set -euo pipefail
 . "$(dirname "$0")/lib/result.sh"
 trap 'rc=$?; ygg_finish "$rc"' EXIT
 c=contracts/api.openapi.yaml
+# A binding contract (change 2026-12-12-binding-contract-and-scenarios): in a run whose graph writes the API's whole
+# contract before any code, Odin gives the contract's hash in YGG_CONTRACT_SHA256, and the copy must be those bytes, as
+# a regular file. Only a ruling changes the contract, never a task. With no hash the step does not run.
+if [ -n "${YGG_CONTRACT_SHA256:-}" ]; then
+  echo "== binding contract"
+  binding() {
+    ygg_stage policy "$1"
+    echo "$1"
+    exit 1
+  }
+  [[ "$YGG_CONTRACT_SHA256" =~ ^[0-9a-f]{64}$ ]] ||
+    binding "contract: the run gave YGG_CONTRACT_SHA256 '$YGG_CONTRACT_SHA256', which is not the SHA-256 of a contract (64 lowercase hex digits), so $c cannot be compared with it"
+  [ -e "$c" ] || [ -L "$c" ] ||
+    binding "contract: $c is missing; it is the binding contract, which no task changes: put it back as it was"
+  if [ ! -f "$c" ] || [ -L "$c" ]; then
+    binding "contract: $c is not a regular file; it is the binding contract, which no task changes: put it back as it was"
+  fi
+  got="$(sha256sum "$c")" || binding "contract: $c could not be read, so it cannot be compared with the binding contract"
+  got="${got%% *}"
+  [ "$got" = "$YGG_CONTRACT_SHA256" ] ||
+    binding "contract: $c is not the binding contract (SHA-256 $got, want $YGG_CONTRACT_SHA256); no task changes it: put it back as it was, and if the contract is wrong, answer blocked and say what is wrong"
+  echo "$c is the binding contract"
+fi
 ygg_stage other "contract: this leaf has no $c"
 [ -f "$c" ] || { echo "contract: this leaf has no $c"; exit 1; }
 ygg_protected

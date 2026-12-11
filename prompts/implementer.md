@@ -31,6 +31,11 @@ the test that proves it.
   contract's paths exactly as they are, `/api` included (`api.GET("/api/healthz")`): the client's base is the page's
   origin, and the API serves its routes at those paths. If the task
   needs a route the contract lacks, stop and say so in your summary: do not invent one.
+- **A binding contract.** When your task says that the API's contract is binding, the contract was written whole
+  and approved before any code, and every task builds it as written. Never change it: not `openapi.yaml` in the API
+  leaf, and not its copy `contracts/api.openapi.yaml` in the web leaf. A check refuses a contract file whose bytes
+  changed. If your task cannot be built as the contract says, do not work around it: answer `blocked`, and say in
+  its reason which operation is wrong and what is wrong with it.
 - **Every state.** A screen shows loading, empty, error and success. A form checks its input before it sends
   and shows what the server answers. Nothing breaks on a slow or failed request.
 - **Guards.** The guard of a screen asks the API (for example `GET /me`) and never reads a token from the

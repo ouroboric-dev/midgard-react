@@ -6,6 +6,11 @@
 // as the body of an operation that takes JSON, and follows no redirect. Only the answer's status and body are read.
 // It prints one line for each operation that fails and exits 1; it exits 0 when every operation passes, and 3 when it
 // cannot read the contract. The parser is the a11y project's, baked beside the checks, not a package of the leaf.
+//
+// In a run with a binding contract (change 2026-12-12-binding-contract-and-scenarios) the whole contract is there from
+// the first task, and Odin gives the operations built so far (the done tasks' and the moving task's) in YGG_OPERATIONS,
+// by operationId, separated by commas or spaces. Then the probe calls only those, names the others as not built yet,
+// and fails an id the contract lacks. With no list, or an empty one, it calls every operation.
 import console from "node:console";
 import fs from "node:fs";
 import { createRequire } from "node:module";
@@ -20,6 +25,8 @@ const most = 4 << 20;
 // A route the API does not have is still caught whatever its status, by the control below.
 const excused = new Set([400, 401, 403, 413, 415, 422, 429]);
 const wait = Number(process.env.YGG_PROBE_TIMEOUT_MS || 10000);
+const built = (process.env.YGG_OPERATIONS ?? "").split(/[\s,]+/).filter((id) => id !== "");
+const only = built.length > 0 ? new Set(built) : null;
 
 function cannot(error) {
   console.error(`probe: the contract could not be read: ${error?.message ?? error}`);
@@ -70,11 +77,18 @@ if (noRoute.status !== 404) {
 }
 const problems = [];
 let count = 0;
+const later = [];
+const ids = new Set();
 for (const [path, item] of Object.entries(doc.paths ?? {}).sort(([a], [b]) => a.localeCompare(b))) {
   if (item === null || typeof item !== "object") continue;
   for (const method of methods) {
     const op = item[method];
     if (!op || typeof op !== "object") continue;
+    if (typeof op.operationId === "string") ids.add(op.operationId);
+    if (only && !only.has(op.operationId)) {
+      later.push(op.operationId ?? `${method.toUpperCase()} ${path}`);
+      continue;
+    }
     count++;
     const name = `${method.toUpperCase()} ${path}`;
     if (!path.startsWith("/api/")) {
@@ -93,8 +107,16 @@ for (const [path, item] of Object.entries(doc.paths ?? {}).sort(([a], [b]) => a.
     }
   }
 }
+for (const id of built) {
+  if (!ids.has(id)) problems.push(`the run built ${id}, which is no operation of the API's contract`);
+}
 if (problems.length > 0) {
   for (const p of problems) console.log(`probe: ${p}`);
   process.exit(1);
 }
-console.log(`probe: the ${count} operations of the contract answered as it declares, through the web server`);
+if (only) {
+  const rest = later.length > 0 ? `; ${later.length} not built yet ${later.length === 1 ? "was" : "were"} not called: ${later.join(", ")}` : "";
+  console.log(`probe: the ${count} built operations of the contract answered as it declares, through the web server${rest}`);
+} else {
+  console.log(`probe: the ${count} operations of the contract answered as it declares, through the web server`);
+}

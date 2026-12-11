@@ -54,6 +54,16 @@ change proposal `2026-10-17-realm-leaf-naming`).
   `serve.mjs` (`devcontainer/checks/config/`, byte for byte `templates/web/serve.mjs`), and runs the Playwright
   specs with `YGG_E2E_STORE=1`: a real store is behind `/<bucket>/`. In `web-e2e` the flag is unset, so a spec
   stubs the store there (for example with `page.route` on `/<bucket>/`) and uses the real one in the acceptance run.
+  Before the specs, the contract probe (`lib/probe.mjs`) calls every operation of the API's contract through the
+  web server and fails one that gets an answer the contract does not declare, or the answer of a path with no route.
+- A binding contract (change 2026-12-12-binding-contract-and-scenarios): in a run whose graph writes the API's whole
+  contract before any code, Odin gives every check `YGG_CONTRACT_SHA256`, the contract's SHA-256 as 64 lowercase hex
+  digits, and `YGG_OPERATIONS`, the operations built so far (the done tasks' and the current task's) by
+  `operationId`, separated by commas or spaces. With the hash, `web-contract` fails a copy
+  (`contracts/api.openapi.yaml`) of other bytes, a missing one or one that is not a regular file with a `policy`
+  failure, before anything else. With the list, the contract probe calls only the built operations, names the
+  others as not built yet, and fails an id the contract lacks. Without either variable (or with an empty one), both
+  are as they were. The implementer prompt's paragraph on a binding contract is the Go realm's word for word.
 - `devcontainer/checks/protected-common`: the files that configure the checks of every product, one git
   pathspec a line: the CI and dev container (`.github/`, `.devcontainer/`), `.pre-commit-config.yaml`, the
   markdown, YAML, shell and secret-scan configs, and the licensing files. `web-protected.sh`, the first step of
