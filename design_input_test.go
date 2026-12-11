@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -173,6 +174,76 @@ func TestOnlyTheFirstDesignInputHasAMark(t *testing.T) {
 	}
 	if readInput(t, designInputs[0], "logo/mark.svg") == readInput(t, designInputs[0], "logo/mark-dark.svg") {
 		t.Errorf("%s: the mark is the same picture in both modes", designInputs[0])
+	}
+}
+
+// iconList is the minimum list of a company's icon set (brand tools spec §5.10; gungnir schema.IconNames).
+var iconList = []string{"check", "lock", "sun", "moon", "heart", "trash", "pencil", "upload", "download", "eye", "eye-off",
+	"search", "menu", "close", "plus", "chevron-left", "chevron-right", "chevron-down", "user", "settings", "image",
+	"link", "share", "calendar", "star", "alert", "info"}
+
+// A company may have chosen no icon set yet (Asgard's step 6f): the first fixture has one, and the second has none
+// (B-399). tokens.json and the reference page agree, as Asgard writes them: with a set, tokens.json's icons names it,
+// icons/ holds the list and the set's licence, and the reference page shows the company's icons by name; with none,
+// icons is null, there is no icons/, and the page shows a drawn star in each variant. Odin refuses a design input
+// where the two disagree.
+func TestOnlyTheFirstDesignInputHasAnIconSet(t *testing.T) {
+	t.Parallel()
+	type set struct {
+		Icons *struct {
+			Set, Path, Version, Style, Files, Licence, Source string
+		} `json:"icons"`
+		Components map[string]string `json:"components"`
+	}
+	read := func(dir string) set {
+		var s set
+		if err := json.Unmarshal([]byte(readInput(t, dir, "tokens.json")), &s); err != nil {
+			t.Fatalf("%s/tokens.json: %v", dir, err)
+		}
+		return s
+	}
+	first, second := designInputs[0], designInputs[1]
+	s := read(first)
+	if s.Icons == nil || s.Icons.Set == "" || s.Icons.Files != "icons" || s.Icons.Licence == "" || s.Icons.Source == "" ||
+		s.Icons.Style != s.Components["icons"] {
+		t.Fatalf("%s: tokens.json's icons = %+v, want the set it holds in icons/, in the style components.icons names", first, s.Icons)
+	}
+	for _, name := range iconList {
+		if svg := readInput(t, first, "icons/"+name+".svg"); !strings.Contains(svg, "<svg") || !strings.Contains(svg, "viewBox=") {
+			t.Errorf("%s: icons/%s.svg is not an icon with a viewBox", first, name)
+		}
+	}
+	if !strings.Contains(readInput(t, first, "icons/LICENSE"), "License") {
+		t.Errorf("%s: icons/LICENSE is not the set's licence", first)
+	}
+	page := readInput(t, first, "reference/playground.html")
+	shown := regexp.MustCompile(`class="ds-icon" data-icon="([a-z0-9-]+)"`).FindAllStringSubmatch(page, -1)
+	if len(shown) == 0 {
+		t.Errorf("%s: the reference page shows no icon by name, and tokens.json names a set", first)
+	}
+	for _, m := range shown {
+		if !slices.Contains(iconList, m[1]) {
+			t.Errorf("%s: the reference page shows the icon %s, which is not on the list", first, m[1])
+		}
+	}
+	if strings.Contains(page, `data-variant="outline" viewBox`) {
+		t.Errorf("%s: the reference page still shows the drawn star of a company with no set", first)
+	}
+
+	if s := read(second); s.Icons != nil {
+		t.Errorf("%s: tokens.json's icons = %+v, want null: it is the fixture of a company with no set", second, s.Icons)
+	}
+	if _, err := os.Stat(filepath.Join(second, "icons")); err == nil {
+		t.Errorf("%s has icons/, and tokens.json names no set", second)
+	}
+	page = readInput(t, second, "reference/playground.html")
+	if strings.Contains(page, `data-icon="`) {
+		t.Errorf("%s: the reference page shows icons by name, and tokens.json names no set", second)
+	}
+	for _, v := range []string{"outline", "filled"} {
+		if !strings.Contains(page, `<svg class="ds-icon" data-variant="`+v+`"`) {
+			t.Errorf("%s: the reference page has no drawn star in the %s variant", second, v)
+		}
 	}
 }
 
