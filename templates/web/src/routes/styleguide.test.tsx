@@ -2,7 +2,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { Home } from "@/routes";
 import { Styleguide } from "@/routes/styleguide";
-import { design, gaps, variants } from "@/lib/design";
+import { design, gaps, icons, variants } from "@/lib/design";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { router } from "@/router";
 
@@ -17,17 +17,21 @@ const specimens = [
   ...variants.message.flatMap((v) => ["ok", "warn", "crit"].map((t) => ["message", v, t, "default"])),
   ...variants.nav.map((v) => ["navigation", v, "", "default"]),
   ...variants.image.map((v) => ["image", v, "", "default"]),
-  ...variants.icons.map((v) => ["icon", v, "", "default"]),
-] as [string, string, string, string][];
+  // The company's icons, by name; before it chooses a set, the drawn star in each variant.
+  ...(Object.keys(icons).length > 0
+    ? Object.keys(icons).map((name) => ["icon", design.icons, "", "default", name])
+    : variants.icons.map((v) => ["icon", v, "", "default"])),
+] as [string, string, string, string, string?][];
 
 describe("the styleguide", () => {
   it("shows every base component, variant and state once", () => {
     render(<Styleguide />);
-    for (const [component, variant, tone, state] of specimens) {
+    for (const [component, variant, tone, state, icon] of specimens) {
       const selector =
         `[data-component="${component}"][data-state="${state}"]` +
         (variant ? `[data-variant="${variant}"]` : "") +
-        (tone ? `[data-tone="${tone}"]` : "");
+        (tone ? `[data-tone="${tone}"]` : "") +
+        (icon ? `[data-icon="${icon}"]` : "");
       expect(document.querySelectorAll(selector), selector).toHaveLength(1);
     }
     expect(document.querySelectorAll("[data-component][data-state]")).toHaveLength(specimens.length);

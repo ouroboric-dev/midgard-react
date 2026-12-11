@@ -64,6 +64,8 @@ This file only adds rules for this leaf. Read `docs/` for the design; this file 
   where their own gap is not the one. `recipes.css` holds them. `src/screens/home/view.tsx` is the example.
 - The logo: `<Logo name="..." />` of `src/components/ui/logo.tsx` (`mark` for the mark). It shows the file of the mode,
   the `-dark` file in dark mode. Never write an `<img>` of a logo file: it shows one file in both modes.
+- Icons: `<Icon name="check" />` of `src/components/ui/icon.tsx`, the company's icon from `design/icons/`, in the text
+  colour (`label` when no text says what it means). Never draw one by hand or add an icon library; ask for a missing one.
 - `src/routes/styleguide.tsx` (`/styleguide`): every component in every variant and state, the layout classes and the
   logo. Add each component of the product's own there. No page of the product links to it.
 - `src/lib`: `api.ts` (the typed client) and shared pure code.

@@ -67,3 +67,48 @@ const pictures = import.meta.glob<string>(["../../design/logo/logo*.svg", "../..
 export const logo = pictureOf(pictures, "logo");
 /** The company's mark, the small square form of its logo. A company may have none. */
 export const mark = pictureOf(pictures, "mark");
+
+/** An icon of the company: its file's viewBox and the shapes inside its svg, drawn in the text colour. */
+export interface IconShape {
+  viewBox: string;
+  body: string;
+  /** The presentation its svg gives its shapes (fill, stroke and the stroke's width, ends and joins), as React props. */
+  paint: Record<string, string>;
+}
+
+// The attributes of an icon's svg that its shapes inherit, with their React names. A line set draws with
+// fill="none" stroke="currentColor" on the svg, a solid one with fill="currentColor" or none.
+const paints: Record<string, string> = {
+  fill: "fill", stroke: "stroke", "stroke-width": "strokeWidth", "stroke-linecap": "strokeLinecap", "stroke-linejoin": "strokeLinejoin",
+  "fill-rule": "fillRule", "clip-rule": "clipRule",
+};
+
+/** The icons among the files found in design/icons/, by name (the file's name without .svg). A file that could run
+ *  code (a script, an event handler, a foreignObject) or has no viewBox is refused when the product is built: the
+ *  company's check holds the same rules, and a design input can be any folder. */
+export function iconsOf(found: Record<string, string>): Record<string, IconShape> {
+  const out: Record<string, IconShape> = {};
+  for (const [path, text] of Object.entries(found)) {
+    const name = path.slice(path.lastIndexOf("/") + 1).replace(/\.svg$/, "");
+    const file = `design/icons/${name}.svg`;
+    const open = /<svg\b[^>]*>/i.exec(text);
+    const close = text.lastIndexOf("</svg>");
+    const viewBox = open ? /\sviewBox\s*=\s*"([^"]+)"/i.exec(open[0])?.[1] : undefined;
+    if (!open || close < 0 || !viewBox) throw new Error(`${file} has no svg with a viewBox; the company's icon set must give one`);
+    const body = text.slice(open.index + open[0].length, close).trim();
+    if (/<script\b|<foreignObject\b|\son[a-z]+\s*=|javascript:/i.test(body)) {
+      throw new Error(`${file} holds a script, an event handler or a foreignObject; an icon is shapes only`);
+    }
+    const paint: Record<string, string> = { fill: "currentColor" };
+    for (const [attr, prop] of Object.entries(paints)) {
+      const value = new RegExp(`\\s${attr}\\s*=\\s*"([^"]*)"`, "i").exec(open[0])?.[1];
+      if (value !== undefined) paint[prop] = value;
+    }
+    out[name] = { viewBox, body, paint };
+  }
+  return out;
+}
+
+/** The company's icons, by name; none while the design input has no icons/ (a company that chose no set). Draw one
+ *  with Icon (src/components/ui/icon.tsx); never draw an icon by hand or take one from a library. */
+export const icons = iconsOf(import.meta.glob<string>("../../design/icons/*.svg", { eager: true, query: "?raw", import: "default" }));
