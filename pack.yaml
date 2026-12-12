@@ -45,6 +45,11 @@ leaf:
   # The copy of the API leaf's contract that this app generates its types from, and the rung that compares it with the
   # API leaf's contract, which Odin writes into the leaf for that rung (change contract-input).
   contract_copy: {path: contracts/api.openapi.yaml, check: contract}
+# The scenarios of a graph with scenarios (change binding-contract-and-scenarios): the acceptance check that runs them
+# with playwright-bdd on the acceptance stack, and the step patterns every scenario step must match, which Odin gives
+# the scenarios step (scenario_steps). Odin runs the check typed, with the scenarios and the tags of the ids that are
+# due, so no entry of checks names it. The patterns lie under devcontainer/checks/, which the guardrails guard.
+scenarios: {check: [/opt/ygg/checks/accept-scenarios.sh], steps: devcontainer/checks/scenarios/steps.txt}
 sandbox:
   build: devcontainer
   target: web
