@@ -1,0 +1,26 @@
+openapi: 3.1.0
+info: {title: Example Studio, version: 1.0.0}
+paths:
+  /api/healthz:
+    get:
+      operationId: getHealth
+      responses:
+        "200": {description: The API is up.}
+  /api/version:
+    get:
+      operationId: getVersion
+      responses:
+        "200": {description: The version.}
+  /api/notes:
+    post:
+      operationId: addNote
+      responses:
+        "201": {description: The note is there.}
+        "409": {description: The note is already there.}
+  /api/notes/{noteId}:
+    get:
+      operationId: getNote
+      parameters:
+        - {name: noteId, in: path, required: true, schema: {type: string}}
+      responses:
+        "200": {description: The note.}

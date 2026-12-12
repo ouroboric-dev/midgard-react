@@ -21,9 +21,9 @@ import (
 // the converter's own tests) and exit as it did. Only git, node (the converter, the dependency policy) and docs.sh
 // are real.
 
-// gleipnirPin is the gleipnir that holds the converter (gleipnir#22), read from the module cache; the realm does not
-// require gleipnir.
-const gleipnirPin = "github.com/ouroboric-dev/gleipnir@v0.0.0-20261024195951-fdb5c70ce2de"
+// gleipnirPin is the gleipnir that holds the converter (gleipnir#22; the failure kind service since gleipnir#51), read
+// from the module cache; the realm does not require gleipnir.
+const gleipnirPin = "github.com/ouroboric-dev/gleipnir@v0.0.0-20261212100518-146b0b246a1c"
 
 // converterBin returns a folder with the command ygg-check-result, as the work image has it.
 func converterBin(t *testing.T) string {

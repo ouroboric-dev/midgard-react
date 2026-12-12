@@ -90,8 +90,11 @@ func TestThePackLoadsAsAFlavorWithTwoStacksFromOneContext(t *testing.T) {
 	for _, e := range entries {
 		// docs.sh, web-protected.sh and web-configs.sh (sourced) are used by the web rungs; config/ holds the baked
 		// tool configs web-configs.sh installs and the policy web-deps.sh reads, and lib/ holds the checker it runs.
-		// protected-common is the list web-protected.sh reads.
-		used := e.Name() == "docs.sh" || e.Name() == "web-protected.sh" || e.Name() == "protected-common" || e.Name() == "web-configs.sh" || e.Name() == "config" || e.Name() == "lib"
+		// protected-common is the list web-protected.sh reads, and scenarios/ the steps and config accept-scenarios.sh runs.
+		// accept-scenarios.sh is the check pack.yaml's scenarios block will name (CS-T11); the block waits for Gungnir
+		// to accept it.
+		used := e.Name() == "docs.sh" || e.Name() == "web-protected.sh" || e.Name() == "protected-common" || e.Name() == "web-configs.sh" || e.Name() == "config" || e.Name() == "lib" ||
+			e.Name() == "scenarios" || e.Name() == "accept-scenarios.sh"
 		for _, argv := range p.Checks {
 			used = used || filepath.Base(argv[0]) == e.Name()
 		}
