@@ -441,3 +441,65 @@ func acceptResult(t *testing.T, path, out string) schema.CheckResult {
 	}
 	return r
 }
+
+// The product start the acceptance runs share (lib/product.sh): a start that fails is one failure, "the product did
+// not start", of the kind of the step that failed, with that step's output and the tail of each part's log, and
+// nothing after it runs. The acceptance run itself, which starts the product step by step, still says which step.
+func TestAProductWhoseAPIDoesNotBuildIsOneFailure(t *testing.T) {
+	t.Parallel()
+	needPython(t)
+	db, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	env := []string{"YGG_DB_HOST=127.0.0.1", "YGG_DB_PORT=" + strconv.Itoa(db.Addr().(*net.TCPAddr).Port), "YGG_API_PORT=" + strconv.Itoa(freePort(t)),
+		"YGG_APP_PORT=" + strconv.Itoa(freePort(t)), "YGG_E2E_WAIT=5"}
+	checks, err := filepath.Abs(filepath.Join("devcontainer", "checks"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	// A check that starts the product as one step, as the scenario runner will.
+	starter := filepath.Join(t.TempDir(), "start.sh")
+	if err := os.WriteFile(starter, []byte(`set -euo pipefail
+. '`+checks+`/web-configs.sh'
+YGG_CHECK_NAME=product
+. '`+checks+`/lib/result.sh'
+. '`+checks+`/lib/product.sh'
+trap 'rc=$?; ygg_product_stop; ygg_configs_remove; ygg_finish "$rc"' EXIT
+ygg_product_start
+echo "started"
+`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	run := func(script string) (schema.CheckResult, string, string) {
+		bin := t.TempDir()
+		stub(t, bin, "oasdiff", "exit 0\n")
+		stub(t, bin, "go", `echo "go $*" >> "$(dirname "$0")/calls.log"; echo "cmd/api/main.go:3:1: syntax error: unexpected }" >&2; exit 1`+"\n")
+		webTools(t, bin, webE2ETools(bin))
+		dir := leaf(t, map[string]string{"repos/api/openapi.yaml": "openapi: 3.1.0\n", "repos/api/cmd/api/main.go": "package main\n}\n",
+			"repos/web/contracts/api.openapi.yaml": "openapi: 3.1.0\n"})
+		result := filepath.Join(t.TempDir(), "result.json")
+		code, out := runScript(t, script, dir, "", append(env, "YGG_CHECK_RESULT="+result, "PATH="+converterBin(t)+":"+bin+":"+os.Getenv("PATH"))...)
+		if code == 0 {
+			t.Fatalf("%s passed with an API that does not build\n%s", filepath.Base(script), out)
+		}
+		return acceptResult(t, result, out), out, calls(bin)
+	}
+	r, out, got := run(starter)
+	if len(r.Failures) != 1 {
+		t.Fatalf("want one failure, got %+v\n%s", r.Failures, out)
+	}
+	if f := r.Failures[0]; f.Kind != "build" || !strings.HasPrefix(f.Message, "the product did not start") ||
+		!strings.Contains(f.Message, "go build of the API failed") || !strings.Contains(f.Message, "syntax error: unexpected }") {
+		t.Errorf("the failure is not the product's start, of kind build, with the build's output: %+v", f)
+	}
+	if strings.Contains(got, "npm ") || strings.Contains(out, "started") {
+		t.Errorf("the start went on after the API failed to build: calls %q\n%s", got, out)
+	}
+	// The acceptance run, which uses the same start, keeps its own failure for the step.
+	r, out, _ = run(filepath.Join(checks, "accept-e2e.sh"))
+	if len(r.Failures) != 1 || r.Failures[0].Kind != "build" || !strings.HasPrefix(r.Failures[0].Message, "go build of the API failed") {
+		t.Errorf("the acceptance run's failure changed: %+v\n%s", r.Failures, out)
+	}
+}
