@@ -64,6 +64,16 @@ change proposal `2026-10-17-realm-leaf-naming`).
   failure, before anything else. With the list, the contract probe calls only the built operations, names the
   others as not built yet, and fails an id the contract lacks. Without either variable (or with an empty one), both
   are as they were. The implementer prompt's paragraph on a binding contract is the Go realm's word for word.
+- The scenarios (same change, CS-T14): `accept-scenarios.sh`, the check `scenarios`, runs the feature files of
+  `YGG_SCENARIOS` (default `docs/scenarios`) that the tag expression `YGG_SCENARIO_TAGS` chooses, with playwright-bdd,
+  against the product started by `lib/product.sh`, as `accept-e2e` starts it. Its step patterns are
+  `checks/scenarios/steps.txt` (Gungnir's subset of Cucumber Expressions), defined once in `checks/scenarios/steps.js`, run with the config `checks/scenarios/playwright.config.ts`:
+  browser steps go to the web port, "I call" to the API's own port, by `operationId`. playwright-bdd, Playwright,
+  `@cucumber/gherkin` and `@cucumber/cucumber-expressions` come from `devcontainer/scenarios/` (a lock file of its
+  own, installed at `/opt/ygg/scenarios`). The typed result has one failure per failing scenario: its id as the test,
+  the failing step and the error as the message, the step's line as the location; one failure, "the product did not
+  start", when it does not, and the kind `service` when Postgres or the store does not answer. The third reader
+  (`scenarios_test.go`) holds those packages to Gungnir's scenarios corpus, from the Gungnir that `go.mod` pins.
 - `devcontainer/checks/protected-common`: the files that configure the checks of every product, one git
   pathspec a line: the CI and dev container (`.github/`, `.devcontainer/`), `.pre-commit-config.yaml`, the
   markdown, YAML, shell and secret-scan configs, and the licensing files. `web-protected.sh`, the first step of
