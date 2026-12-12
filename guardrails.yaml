@@ -1,0 +1,6 @@
+version: 1
+guarded:
+  - path: devcontainer/checks/**
+    why: the realm's checks (YG-HV-01)
+  - path: devcontainer/Containerfile
+    why: the realm's image
