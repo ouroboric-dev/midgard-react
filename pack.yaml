@@ -38,6 +38,13 @@ leaf:
   description: A React web app that talks to its API through a typed contract
   template: templates/web
   first_commit: [LICENSE]
+  # What `make lint` and `make test` run in the leaf: the commands of the ci.yml steps install, boundaries, lint and
+  # typecheck, and install and test (a test compares them). The build step stays with CI and the checks image.
+  make:
+    lint: >-
+      npm ci --ignore-scripts --no-audit --no-fund && node .github/screen-model/check.mjs && npm run lint &&
+      npm run typecheck
+    test: npm ci --ignore-scripts --no-audit --no-fund && npm test
   implementer: prompts/implementer.md
   checks: [tokens, boundaries, static, unit, tdd, contract, deps, security, e2e, a11y, screens-build, screens]
   captures: screens
@@ -50,6 +57,24 @@ leaf:
 # the scenarios step (scenario_steps). Odin runs the check typed, with the scenarios and the tags of the ids that are
 # due, so no entry of checks names it. The patterns lie under devcontainer/checks/, which the guardrails guard.
 scenarios: {check: [/opt/ygg/checks/accept-scenarios.sh], steps: devcontainer/checks/scenarios/steps.txt}
+# The service the leaf's S3_ENDPOINT is wired from.
+needs: [s3]
+# The settings of the leaf's runtime, which the product's compose file and Containerfile carry (change
+# product-starter-files). All five are names serve.mjs reads (a test checks); API_URL is wired from the API leaf the
+# leaf consumes.
+settings:
+  PORT:
+    value: "3000"
+  HOST:
+    value: 0.0.0.0
+  API_URL:
+    consumes: api
+    format: http://{host}:{port}
+  S3_ENDPOINT:
+    need: s3
+    format: http://{host}:{port}
+  S3_BUCKET:
+    value: ygg-store
 sandbox:
   build: devcontainer
   target: web
