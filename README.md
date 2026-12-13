@@ -22,6 +22,11 @@ The realm of a React web leaf: the implementer prompt, a stack image with the ch
 ladder's scripts and the web app template. A project pins it for its web leaf. The graph and the stage
 prompts are Voluspa's `software` graph. See [the architecture](docs/architecture.md).
 
+The template carries a `Containerfile` and a `.dockerignore`: two stages on the dev container's Node image, the
+first running `release.sh`, the second serving the bundle with `run.sh` as user `node` on port 3000. `pack.yaml`
+lists the leaf's runtime settings (`PORT`, `HOST`, `API_URL`, `S3_ENDPOINT`, `S3_BUCKET`), all read by `serve.mjs`,
+and the `make lint` and `make test` commands, which equal the steps of the template's `ci.yml`.
+
 ## Docs
 
 - Architecture: [docs/architecture.md](docs/architecture.md)
