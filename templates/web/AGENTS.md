@@ -10,6 +10,8 @@ This file only adds rules for this leaf. Read `docs/` for the design; this file 
 
 - `npm ci` first (`./init.sh`). Then `npm test` (unit tests), `npm run lint`, `npm run typecheck`,
   `npm run build`, and `npm run test:e2e` (Playwright, against the built app and an API behind it).
+- Run one file or one test alone (OU-WI-10): `npm test -- src/lib/utils.test.ts`, `npm test -- -t '<name>'`,
+  `npm run test:e2e -- e2e/smoke.spec.ts -g '<name>'`; the full `npm test` stays the CI verdict.
 - Stack: React, Vite, TypeScript (strict), Tailwind, shadcn/ui style components in `src/components/ui`,
   TanStack Router for pages and TanStack Query for data. Uploads use Uppy with presigned URLs.
 - Pin every dependency to an exact version (`x.y.z`; `~x.y.z` also passes the factory) and commit `package-lock.json`. A new dependency needs a reason
