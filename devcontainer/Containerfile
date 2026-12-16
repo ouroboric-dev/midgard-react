@@ -6,8 +6,8 @@
 # `ygg sandbox build --realm midgard-react` builds both. Every base is pinned by digest, every download is
 # checked against a SHA-256 recorded when the version was reviewed, every package is at an exact version,
 # and a version is at least two weeks old when it is pinned. A new version is a reviewed change to this file.
-# The Go stage is the one the helheim-go realm builds on (its 1.26.9 is a security release, see its stack).
-FROM docker.io/library/golang:1.26.10-bookworm@sha256:632dff7351799a5a9954a48dc06670ade72ee44e8c351cdc0e5a57af2fea21af AS golang
+# The Go stage is the one the helheim-go realm builds on (1.26.12 is a security release, GO-2026-7052).
+FROM docker.io/library/golang:1.26.12-bookworm@sha256:3b99e9aac875be108f84977411858dff8155b1ee26f154a4c025139f7b3353ff AS golang
 
 FROM docker.io/library/node@sha256:efd0ab5780c2d9ab1f0f869571a00d5edb17793bff4cce4a2792e3eb0ffc7562 AS web
 ENV PLAYWRIGHT_BROWSERS_PATH=/opt/ms-playwright
