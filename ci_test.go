@@ -58,7 +58,12 @@ func TestTemplateCI(t *testing.T) {
 	web := first(cf, `(?m)^FROM (\S+) AS web\s*$`, "the web stage of devcontainer/Containerfile")[1]
 	got := first(wf, `(?m)^    container:\n      image: (?:>-\n\s+)?(\S+)\s*$`, "the job container")[1]
 	// OU-WI-05: the job's image comes from the AWS public registry, the stack's from Docker Hub; the same image at the same digest.
-	hostless := func(ref string) string { return ref[strings.Index(ref, "library/"):] }
+	hostless := func(ref string) string {
+		if i := strings.Index(ref, "library/"); i >= 0 {
+			return ref[i:]
+		}
+		return ref
+	}
 	if hostless(got) != hostless(web) {
 		t.Errorf("container image = %s, want the stack's %s (the host aside)", got, web)
 	}
