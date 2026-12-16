@@ -6,7 +6,7 @@
 # first and the dependency policy (deps) beside the security rung; rung 6 is the three reviewers in the graph; the
 # acceptance run is the pointer move's, and rung 7 is the grader's.
 name: midgard-react
-version: 0.1.0
+version: 0.2.0
 checks:
   tokens: [/opt/ygg/checks/web-tokens.sh]
   # Screen boundaries (spec §9.5, UI checks): a leaf whose main holds screen-model.md keeps to the screen model.
