@@ -109,10 +109,11 @@ func TestEveryCheckScriptIsExecutableAndStartsTheWayTheOthersDo(t *testing.T) {
 }
 
 // The stack builds every leaf's release, the Go API's too, so its Go must carry the fixes for GO-2026-6809
-// (crypto/x509, Go 1.26.10) and GO-2026-7052 (Go 1.26.12). The repo's own devcontainer builds the same code and takes the same image.
+// (crypto/x509, Go 1.26.10) and GO-2026-7052 (Go 1.26.12). The repo's own devcontainer builds the same code and
+// takes the same image.
 const golang12612 = "docker.io/library/golang:1.26.12-bookworm@sha256:3b99e9aac875be108f84977411858dff8155b1ee26f154a4c025139f7b3353ff"
 
-func TestTheGolangImagesAreGo12610BecauseOfGO20266809(t *testing.T) {
+func TestTheGolangImagesAreGo12612BecauseOfGO20267052(t *testing.T) {
 	t.Parallel()
 	cf, err := os.ReadFile(filepath.Join("devcontainer", "Containerfile"))
 	if err != nil {

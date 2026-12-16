@@ -32,8 +32,9 @@ change proposal `2026-10-17-realm-leaf-naming`).
 - The stack's Go is 1.26.12 (`golang:1.26.12-bookworm`, by digest; the repo's own devcontainer takes the same
   image). Why: GO-2026-6809 (`crypto/x509`, fixed in 1.26.10) is reached from the API template, GO-2026-7052 is
   fixed in 1.26.12, and the stack builds the API's release too. The 1.26.10 image was younger than RR-13's two
-  weeks: the founder approved the exception on 2026-10-23, as for `helheim-go`; the move to 1.26.12 is a security
-  fix the founder asked for.
+  weeks: the founder approved the exception on 2026-10-23, as for `helheim-go`. The 1.26.12 image is also younger
+  than two weeks; EX-2026-003 (yggdrasil `standards/urd/exceptions.yaml`, yggdrasil#308) covers it for this repo
+  until 2026-12-22, and B-401 then removes the record once the image is two weeks old.
 - `prompts/implementer.md`: the implementer prompt, the only prompt here. The graph's other prompts are
   Voluspa's. For the user interface (spec §9.4) it points the implementer at its input `ui-design`: `ui.md` and
   the screens' prototypes, which Odin writes into the leaf's `.ygg-inputs/ui-design/` for the session, and the
