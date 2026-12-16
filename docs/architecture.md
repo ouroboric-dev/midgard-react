@@ -323,7 +323,7 @@ minutes (the job 30): the template tests scaffold and build real products, and `
 reached. The pr-bot cannot change the workflow; the founder pushes changes to it.
 
 The web template carries its own CI (`templates/web/.github/workflows/ci.yml`), so a product's first commit
-has the required check `test` too. It runs in the same Node image as the `web` stage of the Containerfile
+has the required check `test` too. It runs in the same Node image as the `web` stage of the Containerfile, from the AWS public registry copy (`public.ecr.aws/docker/library`, OU-WI-05; same digest)
 (no `apt-get` step, no service, no Playwright) and runs `npm ci --ignore-scripts`, `lint`, `typecheck`,
 `test` and `build`. `TestTemplateCI` keeps it in step with the Containerfile and `package.json`. Every rung
 of the web ladder refuses a task's change under `.github/` (`web-protected.sh`), so only the product's people

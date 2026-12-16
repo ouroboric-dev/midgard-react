@@ -56,8 +56,14 @@ func TestTemplateCI(t *testing.T) {
 
 	// the job runs in the image of the stack's web stage, and starts no service
 	web := first(cf, `(?m)^FROM (\S+) AS web\s*$`, "the web stage of devcontainer/Containerfile")[1]
-	if got := first(wf, `(?m)^    container:\n      image: (?:>-\n\s+)?(\S+)\s*$`, "the job container")[1]; got != web {
-		t.Errorf("container image = %s, want the stack's %s", got, web)
+	got := first(wf, `(?m)^    container:\n      image: (?:>-\n\s+)?(\S+)\s*$`, "the job container")[1]
+	// OU-WI-05: the job's image comes from the AWS public registry, the stack's from Docker Hub; the same image at the same digest.
+	hostless := func(ref string) string { return ref[strings.Index(ref, "library/"):] }
+	if hostless(got) != hostless(web) {
+		t.Errorf("container image = %s, want the stack's %s (the host aside)", got, web)
+	}
+	if !strings.HasPrefix(got, "public.ecr.aws/docker/library/") {
+		t.Errorf("container image = %s, want the AWS public registry copy (OU-WI-05)", got)
 	}
 	if regexp.MustCompile(`(?m)^    services:`).MatchString(wf) {
 		t.Error("the web template's CI has no service")
