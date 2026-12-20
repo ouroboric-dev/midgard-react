@@ -37,6 +37,19 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           persist-credentials: false
+      # The module and build caches, saved by the push to main and read by every pull request (a cache is per
+      # repository). A path that does not exist is skipped.
+      - name: cache the Go modules and builds
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        with:
+          path: |
+            /root/go/pkg/mod
+            /root/.cache/go-build
+            /tmp/gomodcache
+            /tmp/gocache
+          key: go-${{ github.job }}-${{ matrix.shard }}-${{ hashFiles('**/go.mod', '**/go.sum') }}
+          restore-keys: |
+            go-${{ github.job }}-${{ matrix.shard }}-
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e  # v7.0.0
         with:
           go-version: 1.26.12
@@ -70,6 +83,19 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           persist-credentials: false
+      # The module and build caches, saved by the push to main and read by every pull request (a cache is per
+      # repository). A path that does not exist is skipped.
+      - name: cache the Go modules and builds
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        with:
+          path: |
+            /root/go/pkg/mod
+            /root/.cache/go-build
+            /tmp/gomodcache
+            /tmp/gocache
+          key: go-${{ github.job }}-${{ hashFiles('**/go.mod', '**/go.sum') }}
+          restore-keys: |
+            go-${{ github.job }}-
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e  # v7.0.0
         with:
           go-version: 1.26.12
