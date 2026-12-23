@@ -2,6 +2,7 @@ package midgard
 
 import (
 	"bytes"
+	"io"
 	"io/fs"
 	"net/http"
 	"net/http/httptest"
@@ -12,6 +13,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 )
 
 const standaloneTemplate = "web-standalone"
@@ -358,6 +360,51 @@ func TestTheStandaloneRulesSayHowPagesAndTheOutsideAPIWork(t *testing.T) {
 	for _, not := range []string{"S3_BUCKET", "ygg-store", "presigned", "healthz"} {
 		if strings.Contains(rules, not) {
 			t.Errorf("AGENTS.md mentions %s, which a standalone app has not", not)
+		}
+	}
+}
+
+// The leaf run contract and the release, as for the web template: run.sh serves the leaf on PORT, and the release
+// starts with Node alone, no npm and no node_modules.
+func TestTheStandaloneRunScriptAndReleaseStart(t *testing.T) {
+	t.Parallel()
+	dir, err, out := builtStandalone(t, nil)
+	if err != nil {
+		t.Fatalf("npm run build: %v\n%s", err, out)
+	}
+	release := filepath.Join(t.TempDir(), "release")
+	cmd := exec.Command(filepath.Join(dir, "release.sh"))
+	cmd.Env = append(os.Environ(), "OUT="+release)
+	if b, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("release.sh: %v\n%s", err, b)
+	}
+	node, err := exec.LookPath("node")
+	if err != nil {
+		t.Fatal(err)
+	}
+	nodeOnly := t.TempDir()
+	if err := os.Symlink(node, filepath.Join(nodeOnly, "node")); err != nil {
+		t.Fatal(err)
+	}
+	for name, at := range map[string]struct {
+		dir string
+		env []string
+	}{"run.sh": {dir, nil}, "the release's run.sh": {release, []string{"PATH=" + nodeOnly}}} {
+		port := strconv.Itoa(freePort(t))
+		cmd, out, exited := startRunScript(t, at.dir, append(at.env, "PORT="+port)...)
+		ok := false
+		for deadline := time.Now().Add(60 * time.Second); !ok && time.Now().Before(deadline); time.Sleep(250 * time.Millisecond) {
+			resp, err := http.Get("http://127.0.0.1:" + port + "/styleguide")
+			if err != nil {
+				continue
+			}
+			body, _ := io.ReadAll(resp.Body)
+			resp.Body.Close()
+			ok = resp.StatusCode == 200 && strings.Contains(string(body), "<h1")
+		}
+		stopGroup(cmd, exited)
+		if !ok {
+			t.Errorf("%s did not serve the page of /styleguide\n%s", name, out)
 		}
 	}
 }

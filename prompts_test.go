@@ -267,3 +267,16 @@ func TestPromptSaysToCopyTheAPIContractFromItsInput(t *testing.T) {
 		}
 	}
 }
+
+// The rules both web templates share hold in the standalone one too: the release, the layout classes, the logo and
+// the icons.
+func TestTheStandaloneRulesKeepTheSharedOnes(t *testing.T) {
+	t.Parallel()
+	flat := strings.Join(strings.Fields(templateFiles(t, standaloneTemplate)["AGENTS.md"]), " ")
+	for _, want := range []string{"Keep `run.sh`, `serve.mjs` and `release.sh` working", "`ds-page`", "`ds-stack`", "`ds-row`", "`ds-grid`", "`data-gap`",
+		"`<Logo name=\"...\" />`", "the file of the mode", "`<Icon name=", "design/icons/", "icon library", "ask for"} {
+		if !strings.Contains(flat, want) {
+			t.Errorf("templates/%s/AGENTS.md does not say %q", standaloneTemplate, want)
+		}
+	}
+}
