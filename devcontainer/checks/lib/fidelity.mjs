@@ -449,7 +449,7 @@ const types = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", "
 
 // serve answers the product's requests from dist/, as its own server does for a page: a file, or the address's index.html, or the app's. There
 // is no API behind it and no other server.
-function serve(dist) {
+function serve(dist, standalone) {
   return async (route) => {
     const url = new URL(route.request().url());
     if (url.origin !== app) return route.abort();
@@ -460,9 +460,11 @@ function serve(dist) {
     } catch {
       return route.fulfill({ status: 400, body: "" });
     }
-    // The file, else the page a standalone build wrote for the address, else the app's one page.
+    // The file, else, in a standalone build only, the page it wrote for the address, else the app's one page. In any
+    // other build such a file is the leaf's own, and is not what its app shows at the address.
     const inside = (file) => fs.statSync(file, { throwIfNoEntry: false })?.isFile() && fs.realpathSync(file).startsWith(fs.realpathSync(dist) + path.sep);
-    const file = [path.join(dist, name), path.join(dist, name, "index.html")].find(inside) ?? path.join(dist, "index.html");
+    const own = standalone ? [path.join(dist, name, "index.html")] : [];
+    const file = [path.join(dist, name), ...own].find(inside) ?? path.join(dist, "index.html");
     return route.fulfill({ status: 200, contentType: types[path.extname(file).toLowerCase()] ?? "application/octet-stream", body: fs.readFileSync(file) });
   };
 }
@@ -504,7 +506,7 @@ function ordered(findings) {
   return [...first, ...rest];
 }
 
-async function main(leaf, out, before) {
+async function main(leaf, out, before, standalone) {
   const findings = [];
   const report = (f) => findings.push(f);
   const finish = (compared) => {
@@ -548,7 +550,7 @@ async function main(leaf, out, before) {
       for (const width of widths) {
         const viewport = { width, height: 900 };
         const mine = await browser.newContext({ colorScheme: mode, viewport, serviceWorkers: "block" });
-        await mine.route("**/*", serve(dist));
+        await mine.route("**/*", serve(dist, standalone));
         const theirs = await browser.newContext({ colorScheme: mode, viewport, serviceWorkers: "block", javaScriptEnabled: false });
         await theirs.route("**/*", (route) => route.abort());
         const reference = await open(theirs, (tab) => tab.setContent(drawing.html, { waitUntil: "load" }));
@@ -576,7 +578,7 @@ async function main(leaf, out, before) {
   }
 }
 
-const [leaf, out, before] = process.argv.slice(2);
+const [leaf, out, before, shape] = process.argv.slice(2);
 // A page that never stops (a script that loops) must not hold the run.
 const watchdog = setTimeout(() => {
   console.error("fidelity: the comparison did not end in 5 minutes");
@@ -584,7 +586,7 @@ const watchdog = setTimeout(() => {
 }, 300000);
 try {
   if (!leaf || !out) throw new Error("usage: node fidelity.mjs <leaf> <file for the findings>");
-  process.exitCode = await main(path.resolve(leaf), path.resolve(out), before);
+  process.exitCode = await main(path.resolve(leaf), path.resolve(out), before, shape === "standalone");
 } catch (e) {
   console.error(`fidelity: ${e.stack ?? e}`);
   process.exitCode = 2;

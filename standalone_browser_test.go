@@ -106,8 +106,9 @@ export function HomeView() {
 }
 
 // A standalone build has a file for each address, so fidelity answers /styleguide with that page, as the product's
-// server does, and not with the home page's.
-func TestFidelityAnswersAnAddressWithItsOwnPage(t *testing.T) {
+// server does, and not with the home page's. A leaf with an API leaf has one page: a file that its task puts at
+// dist/styleguide/index.html (from public/) is not compared in place of the app.
+func TestFidelityAnswersAnAddressWithItsOwnPageInTheStandaloneShapeOnly(t *testing.T) {
 	t.Parallel()
 	image := a11yImage(t)
 	dir := standaloneLeaf(t)
@@ -115,12 +116,14 @@ func TestFidelityAnswersAnAddressWithItsOwnPage(t *testing.T) {
 		"dist/index.html":            "<!doctype html><html><body><p>home</p></body></html>",
 		"dist/styleguide/index.html": `<!doctype html><html><body><div data-component="button" data-state="default">x</div></body></html>`,
 	})
-	findings := filepath.Join(t.TempDir(), "findings")
-	out, _ := inDir(t, dir, "node", filepath.Join(filepath.Dir(image), "lib", "fidelity.mjs"), dir, findings)
-	if strings.Contains(out, "no browser") && os.Getenv("YGG_REQUIRE_BROWSER") == "" {
-		t.Skipf("no browser (set YGG_REQUIRE_BROWSER to fail instead):\n%.1500s", out)
-	}
-	if strings.Contains(out, "expected specimens marked") {
-		t.Errorf("fidelity was not given the page of /styleguide:\n%s", out)
+	for shape, args := range map[string][]string{"standalone": {"none", "standalone"}, "with an API leaf": {"none"}} {
+		findings := filepath.Join(t.TempDir(), "findings")
+		out, _ := inDir(t, dir, "node", append([]string{filepath.Join(filepath.Dir(image), "lib", "fidelity.mjs"), dir, findings}, args...)...)
+		if strings.Contains(out, "no browser") && os.Getenv("YGG_REQUIRE_BROWSER") == "" {
+			t.Skipf("no browser (set YGG_REQUIRE_BROWSER to fail instead):\n%.1500s", out)
+		}
+		if got := !strings.Contains(out, "expected specimens marked"); got != (shape == "standalone") {
+			t.Errorf("%s: fidelity read the folder's page: %v\n%.800s", shape, got, out)
+		}
 	}
 }

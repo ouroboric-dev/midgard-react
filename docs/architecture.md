@@ -264,7 +264,7 @@ change proposal `2026-10-17-realm-leaf-naming`).
   template takes the template's recipes and styleguide. The
   styles are read in a browser world the page's scripts do not reach; the reference's scripts do not run and it
   loads nothing; a reference page that is a link, or that changed while the leaf was built, is a finding. The
-  product is served from `dist/` by the script itself (a file, else the address's `index.html`, else the app's), with
+  product is served from `dist/` by the script itself (a file, else, in the standalone shape, the address's `index.html`, else the app's), with
   no API and no other server. It runs in the acceptance
   run of a pointer move (`accept-e2e.sh`, after the web build and before the leaf's specs), so at the merge gate and
   not in a task's loop; `web-fidelity.sh` (the pack's `fidelity` check, no rung of the ladder) runs it alone in a
