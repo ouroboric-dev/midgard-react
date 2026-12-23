@@ -116,7 +116,7 @@ func TestFidelityAnswersAnAddressWithItsOwnPageInTheStandaloneShapeOnly(t *testi
 		"dist/index.html":            "<!doctype html><html><body><p>home</p></body></html>",
 		"dist/styleguide/index.html": `<!doctype html><html><body><div data-component="button" data-state="default">x</div></body></html>`,
 	})
-	for shape, args := range map[string][]string{"standalone": {"none", "standalone"}, "with an API leaf": {"none"}} {
+	for shape, args := range map[string][]string{"standalone": {"", "standalone"}, "with an API leaf": {""}} {
 		findings := filepath.Join(t.TempDir(), "findings")
 		out, _ := inDir(t, dir, "node", append([]string{filepath.Join(filepath.Dir(image), "lib", "fidelity.mjs"), dir, findings}, args...)...)
 		if strings.Contains(out, "no browser") && os.Getenv("YGG_REQUIRE_BROWSER") == "" {
