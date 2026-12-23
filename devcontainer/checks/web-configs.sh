@@ -15,12 +15,34 @@ ygg_config_src="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/config"
 ygg_serve="$ygg_config_src/serve.mjs"
 ygg_config_names=(eslint.config.js tsconfig.json vite.config.ts playwright.config.ts)
 ygg_config_copies=()
+ygg_vite="$ygg_config_src/vite.config.ts"
+ygg_standalone=""
+
+# ygg_use_standalone makes the rung build and serve a leaf that consumes no leaf: the standalone template's build
+# config, which writes a page for each address, and its server.
+ygg_use_standalone() {
+  ygg_standalone=1
+  ygg_vite="$ygg_config_src/standalone/vite.config.ts"
+  ygg_serve="$ygg_config_src/standalone/serve.mjs"
+}
+
+# ygg_shape reads the shape the pack's command names: no argument, or "standalone". A rung knows the shape from that
+# argument only, never from a file of the leaf, so no change a task makes to its leaf changes what is checked.
+ygg_shape() { # the rung's arguments
+  case "$*" in
+    '') ;;
+    standalone) ygg_use_standalone ;;
+    *) echo "unknown shape '$*': a rung takes no argument, or standalone"; exit 2 ;;
+  esac
+}
 
 ygg_configs_install() { # leaf folder
   local dir="$1" name
   for name in "${ygg_config_names[@]}"; do
     rm -rf -- "${dir:?}/.ygg-$name"
-    install -m 0644 -- "$ygg_config_src/$name" "$dir/.ygg-$name"
+    local src="$ygg_config_src/$name"
+    [ "$name" != vite.config.ts ] || src="$ygg_vite"
+    install -m 0644 -- "$src" "$dir/.ygg-$name"
     ygg_config_copies+=("$dir/.ygg-$name")
   done
 }

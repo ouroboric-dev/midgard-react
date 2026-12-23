@@ -45,7 +45,7 @@ function origin(text, where) {
 function outsideApi() {
   let named = null;
   try {
-    named = fs.readFileSync(new URL("outside-api.url", import.meta.url), "utf8");
+    named = fs.readFileSync(path.resolve("outside-api.url"), "utf8"); // the leaf's folder, as dist/ is
   } catch (err) {
     if (err.code !== "ENOENT") {
       console.error(`serve.mjs: outside-api.url cannot be read: ${err.code || err.message}`);

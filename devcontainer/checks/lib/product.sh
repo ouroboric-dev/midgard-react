@@ -1,9 +1,10 @@
 #!/bin/bash
 # shellcheck disable=SC2154 # ygg_serve, ygg_out, ygg_msg and ygg_kind are set by web-configs.sh and lib/result.sh
 # Sourced after web-configs.sh and lib/result.sh, not run: the start of the whole product (spec §4.5, §9.5), as every
-# acceptance run starts it. The API leaf is built and run against the sandbox's Postgres and S3; with no API leaf the
-# web app has a mock of its own copy of the contract (Prism), or no API when it has no copy. The web app is built
-# and served by the baked server (its vite preview with no API leaf). accept-e2e.sh runs the steps one by one, with
+# acceptance run starts it. The API leaf is built and run against the sandbox's Postgres and S3, and the web app is
+# built and served by the baked server. With no API leaf the web app is standalone: it is built with the standalone
+# config and served by the standalone server, against a mock of its copy of an outside API's contract (Prism), or
+# forwarding nothing when it has no copy. The project's layout says which, never a file of the web leaf. accept-e2e.sh runs the steps one by one, with
 # its fidelity check between the web app's build and its start; a check that starts the product as one step calls
 # ygg_product_start, and then a start that fails is one failure, "the product did not start" (ygg_product_stop).
 # The leaves are at repos/api and repos/web unless YGG_API_DIR and YGG_WEB_DIR say otherwise. The caller traps its
@@ -15,6 +16,7 @@ db_host="${YGG_DB_HOST:-postgres}" db_port="${YGG_DB_PORT:-5432}"
 s3_endpoint="${YGG_S3_ENDPOINT:-http://s3:8333}" s3_bucket=ygg-store
 has_api=1
 [ -e "$api" ] || has_api=0
+[ "$has_api" -eq 1 ] || ygg_use_standalone
 log="" pids=() store="" ygg_product_starting=""
 
 # ygg_product_begin refuses a port a server of an earlier run may still hold, and makes the folder of the logs.
@@ -61,7 +63,7 @@ ygg_product_api() {
     pids+=($!)
     ygg_product_wait "$api_port" api
   else
-    echo "== no API leaf and no contract: the web app runs with no API"
+    echo "== no API leaf and no contract: the web app calls no API"
     api_port=""
   fi
 }
@@ -86,7 +88,8 @@ ygg_product_web_start() {
     # shellcheck disable=SC2034 # read by the caller: a real store is behind the web server
     store=1
   else
-    (cd "$web" && exec env ${api_port:+"API_URL=http://127.0.0.1:$api_port"} node_modules/.bin/vite preview --config .ygg-vite.config.ts --host 127.0.0.1 --port "$app_port" --strictPort) >"$log/app.log" 2>&1 &
+    # API_URL is set in both cases, so the server never reads the leaf's outside-api.url: no check calls the real one.
+    (cd "$web" && exec env -u DIST PORT="$app_port" HOST=127.0.0.1 API_URL="${api_port:+http://127.0.0.1:$api_port}" node "$ygg_serve") >"$log/app.log" 2>&1 &
   fi
   pids+=($!)
   ygg_product_wait "$app_port" app

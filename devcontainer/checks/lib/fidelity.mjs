@@ -447,7 +447,7 @@ async function logos(product, files, mode, width, report) {
 
 const types = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css", ".json": "application/json", ".svg": "image/svg+xml", ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gif": "image/gif", ".webp": "image/webp", ".ico": "image/x-icon", ".woff": "font/woff", ".woff2": "font/woff2", ".ttf": "font/ttf", ".otf": "font/otf" };
 
-// serve answers the product's requests from dist/, as its own server does for a page: a file, or index.html. There
+// serve answers the product's requests from dist/, as its own server does for a page: a file, or the address's index.html, or the app's. There
 // is no API behind it and no other server.
 function serve(dist) {
   return async (route) => {
@@ -460,10 +460,9 @@ function serve(dist) {
     } catch {
       return route.fulfill({ status: 400, body: "" });
     }
-    let file = path.join(dist, name);
-    if (!fs.statSync(file, { throwIfNoEntry: false })?.isFile() || !fs.realpathSync(file).startsWith(fs.realpathSync(dist) + path.sep)) {
-      file = path.join(dist, "index.html");
-    }
+    // The file, else the page a standalone build wrote for the address, else the app's one page.
+    const inside = (file) => fs.statSync(file, { throwIfNoEntry: false })?.isFile() && fs.realpathSync(file).startsWith(fs.realpathSync(dist) + path.sep);
+    const file = [path.join(dist, name), path.join(dist, name, "index.html")].find(inside) ?? path.join(dist, "index.html");
     return route.fulfill({ status: 200, contentType: types[path.extname(file).toLowerCase()] ?? "application/octet-stream", body: fs.readFileSync(file) });
   };
 }

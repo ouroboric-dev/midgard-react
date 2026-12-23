@@ -6,6 +6,9 @@
 # .ygg-inputs/api_contract/openapi.yaml for this command only, when this leaf consumes an API leaf (change
 # contract-input); with no such file the comparison is the acceptance run's alone. Run in the leaf's top folder.
 set -euo pipefail
+# shellcheck source-path=SCRIPTDIR source=web-configs.sh
+. "$(dirname "$0")/web-configs.sh"
+ygg_shape "$@"
 # shellcheck source-path=SCRIPTDIR source=lib/result.sh
 . "$(dirname "$0")/lib/result.sh"
 trap 'rc=$?; ygg_finish "$rc"' EXIT
@@ -32,6 +35,11 @@ if [ -n "${YGG_CONTRACT_SHA256:-}" ]; then
   [ "$got" = "$YGG_CONTRACT_SHA256" ] ||
     binding "contract: $c is not the binding contract (SHA-256 $got, want $YGG_CONTRACT_SHA256); no task changes it: put it back as it was, and if the contract is wrong, answer blocked and say what is wrong"
   echo "$c is the binding contract"
+fi
+if [ -n "$ygg_standalone" ] && [ ! -e "$c" ] && [ ! -L "$c" ]; then
+  ygg_protected
+  echo "no $c: this app calls no API"
+  exit 0
 fi
 ygg_stage other "contract: this leaf has no $c"
 [ -f "$c" ] || { echo "contract: this leaf has no $c"; exit 1; }

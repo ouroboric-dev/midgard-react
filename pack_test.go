@@ -96,6 +96,9 @@ func TestThePackLoadsAsAFlavorWithTwoStacksFromOneContext(t *testing.T) {
 		for _, argv := range p.Checks {
 			used = used || filepath.Base(argv[0]) == e.Name()
 		}
+		for _, argv := range p.Standalone().Checks {
+			used = used || filepath.Base(argv[0]) == e.Name()
+		}
 		if s := p.Scenarios; s != nil {
 			used = used || filepath.Base(s.Check[0]) == e.Name() ||
 				strings.SplitN(strings.TrimPrefix(s.Steps, schema.ScenarioStepsDir), "/", 2)[0] == e.Name()
