@@ -180,7 +180,7 @@ func TestOnlyTheFirstDesignInputHasAMark(t *testing.T) {
 // iconList is the minimum list of a company's icon set (brand tools spec §5.10; gungnir schema.IconNames).
 var iconList = []string{"check", "lock", "sun", "moon", "heart", "trash", "pencil", "upload", "download", "eye", "eye-off",
 	"search", "menu", "close", "plus", "chevron-left", "chevron-right", "chevron-down", "user", "settings", "image",
-	"link", "share", "calendar", "star", "alert", "info"}
+	"link", "share", "calendar", "star", "alert", "info", "minus", "fit", "monitor", "pause", "file"}
 
 // A company may have chosen no icon set yet (Asgard's step 6f): the first fixture has one, and the second has none
 // (B-399). tokens.json and the reference page agree, as Asgard writes them: with a set, tokens.json's icons names it,
