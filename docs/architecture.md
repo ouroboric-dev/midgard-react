@@ -264,7 +264,8 @@ change proposal `2026-10-17-realm-leaf-naming`).
   template takes the template's recipes and styleguide. The
   styles are read in a browser world the page's scripts do not reach; the reference's scripts do not run and it
   loads nothing; a reference page that is a link, or that changed while the leaf was built, is a finding. The
-  product is served from `dist/` by the script itself, with no API and no other server. It runs in the acceptance
+  product is served from `dist/` by the script itself (a file, else the address's `index.html`, else the app's), with
+  no API and no other server. It runs in the acceptance
   run of a pointer move (`accept-e2e.sh`, after the web build and before the leaf's specs), so at the merge gate and
   not in a task's loop; `web-fidelity.sh` (the pack's `fidelity` check, no rung of the ladder) runs it alone in a
   leaf. A leaf with `theme.mjs` and no `design/` fails; one with neither has nothing to compare. What it proves is
@@ -290,6 +291,32 @@ change proposal `2026-10-17-realm-leaf-naming`).
   `OUT/run.sh` that checks `PORT` and runs `exec node serve.mjs` in its own folder, so the release starts with Node
   alone (no npm, no `node_modules`) and holds only regular files. `TestReleaseScriptStarts` builds it from a copy
   with no `node_modules` and starts it with a `PATH` that holds `node` and no `npm`.
+
+## The standalone shape
+
+A web leaf that consumes no leaf is standalone (Yggdrasil change `2026-12-23-web-only-product`). `pack.yaml` says
+so in `leaf.standalone`: the template `templates/web-standalone/`, no service, the settings `PORT` and `HOST`, a
+ladder with the rung `pages`, and the commands of the rungs that build or serve. Each of those is the same script
+with the argument `standalone`. A rung knows the shape from that argument only, never from a file of the leaf, so no
+change a task makes to its leaf changes what is checked. An argument a rung does not know is refused.
+
+- The template has no API of its own, no contract and no API client. `src/routes/pages.ts` lists the addresses.
+  `vite.config.ts` renders each one at build time and writes `dist/<address>/index.html` with its title, and
+  `dist/404.html`. The server-side entry is written in the config, not in `src/`. The build fails when the list and
+  the router's routes differ, or an address takes a parameter.
+- `serve.mjs` answers each address with its page and any other path with 404. An outside API is named by the file
+  `outside-api.url` (one http or https origin; the server does not start on anything else) or by `API_URL`, which
+  takes its place. It forwards only `GET` and `HEAD` under `/api/`, without cookies or credentials, and refuses a
+  redirect to another origin. With `API_URL` set and empty it forwards nothing. `release.sh` puts the file in the
+  release.
+- The rungs use `devcontainer/checks/config/standalone/`, byte for byte the template's build config and server.
+  With no `contracts/api.openapi.yaml`, `contract` passes and says so, and no mock is started; with one, the mock
+  stands for the outside API. Every rung that serves sets `API_URL` to the mock or to nothing, so no check calls
+  the real service.
+- `web-pages` (the rung `pages`, after `a11y`) opens every `.html` file of the build with scripts off and fails a
+  page with no heading or no text beside its headings.
+- The acceptance run and the scenarios check take the shape from the product's layout: with no API leaf, the web app
+  is built and served as standalone (`lib/product.sh`).
 
 ## Routing
 
