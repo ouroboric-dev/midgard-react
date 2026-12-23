@@ -20,6 +20,7 @@ ygg_standalone=""
 
 # ygg_use_standalone makes the rung build and serve a leaf that consumes no leaf: the standalone template's build
 # config, which writes a page for each address, and its server.
+# shellcheck disable=SC2034 # the rungs that source this file read both
 ygg_use_standalone() {
   ygg_standalone=1
   ygg_vite="$ygg_config_src/standalone/vite.config.ts"

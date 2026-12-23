@@ -13,6 +13,7 @@ ygg_shape "$@"
 app_port="${YGG_APP_PORT:-4173}" wait_s="${YGG_E2E_WAIT:-60}"
 log="$(mktemp -d)"
 pids=()
+# shellcheck disable=SC2329 # run by the EXIT trap
 cleanup() {
   local rc=$?
   for p in "${pids[@]}"; do kill "$p" 2>/dev/null || true; done
