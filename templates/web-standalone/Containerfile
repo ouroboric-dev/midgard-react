@@ -1,0 +1,16 @@
+# The web app's image: built by release.sh (npm ci from the lockfile, then the bundle), served by serve.mjs with
+# Node alone. The build context is this folder.
+
+# The Node image of .devcontainer (Node 22.23.3, Debian bookworm).
+FROM docker.io/library/node@sha256:efd0ab5780c2d9ab1f0f869571a00d5edb17793bff4cce4a2792e3eb0ffc7562 AS build
+WORKDIR /src
+COPY . ./
+RUN OUT=/out ./release.sh
+
+FROM docker.io/library/node@sha256:efd0ab5780c2d9ab1f0f869571a00d5edb17793bff4cce4a2792e3eb0ffc7562
+WORKDIR /app
+COPY --from=build /out/ ./
+USER node
+ENV HOST=0.0.0.0 PORT=3000
+EXPOSE 3000
+CMD ["./run.sh"]

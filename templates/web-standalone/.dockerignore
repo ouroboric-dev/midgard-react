@@ -1,0 +1,8 @@
+# The build context is this folder, without what a local start or test run leaves in it.
+.git
+node_modules
+dist
+test-results
+playwright-report
+coverage
+.env
