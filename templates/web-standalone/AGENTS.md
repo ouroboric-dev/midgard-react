@@ -39,6 +39,8 @@ This file only adds rules for this leaf. Read `docs/` for the design; this file 
 - The service's address is the file `outside-api.url` at the top of the leaf: one http or https origin, such as
   `https://stories.example.org`, with no path, query or credentials. `API_URL`, when set, takes its place. The checks
   set `API_URL` themselves, so no check calls the real service. Never write the address anywhere else.
+- The address and the contract go together: the `contract` check refuses `outside-api.url` with no contract, and a
+  task that removes the contract it started with. Only a person takes an outside API away.
 - Handle every state a user can see: loading, empty, error, and the result.
 - No secret, token or real person's data in the repository, in a test or in a log line.
 - Accessible by default: real buttons and links, labels on inputs, text alternatives.

@@ -310,7 +310,8 @@ change a task makes to its leaf changes what is checked. An argument a rung does
   redirect to another origin. With `API_URL` set and empty it forwards nothing. `release.sh` puts the file in the
   release.
 - The rungs use `devcontainer/checks/config/standalone/`, byte for byte the template's build config and server.
-  With no `contracts/api.openapi.yaml`, `contract` passes and says so, and no mock is started; with one, the mock
+  With no `contracts/api.openapi.yaml`, `contract` passes and says so, unless the commit the task started from had
+  one or `outside-api.url` is there: then it fails. With no contract no mock is started; with one, the mock
   stands for the outside API. Every rung that serves sets `API_URL` to the mock or to nothing, so no check calls
   the real service.
 - `web-pages` (the rung `pages`, after `a11y`) opens every `.html` file of the build with scripts off and fails a

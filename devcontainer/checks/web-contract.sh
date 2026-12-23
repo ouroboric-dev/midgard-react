@@ -38,6 +38,19 @@ if [ -n "${YGG_CONTRACT_SHA256:-}" ]; then
 fi
 if [ -n "$ygg_standalone" ] && [ ! -e "$c" ] && [ ! -L "$c" ]; then
   ygg_protected
+  # Passing with no contract is for an app that never had one. What the leaf holds only makes this stricter.
+  kept() {
+    ygg_stage policy "$1"
+    echo "$1"
+    exit 1
+  }
+  base="$(git merge-base HEAD refs/heads/main)" || kept "contract: this leaf has no main to compare with"
+  if git cat-file -e "$base:./$c" 2>/dev/null; then
+    kept "contract: the task started with $c and it is gone: put it back as it was. An app that stops calling its outside API is a change a person makes, not a task"
+  fi
+  if [ -e outside-api.url ] || [ -L outside-api.url ]; then
+    kept "contract: outside-api.url names an outside API and there is no $c: add the API's contract, or remove outside-api.url"
+  fi
   echo "no $c: this app calls no API"
   exit 0
 fi

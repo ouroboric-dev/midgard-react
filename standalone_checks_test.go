@@ -195,3 +195,46 @@ func TestThePackGivesAStandaloneLeafItsOwnTemplateLadderAndSettings(t *testing.T
 		t.Error("the pack's own checks gained pages; only the standalone shape has it")
 	}
 }
+
+// "With no contract the check passes" is for an app that never had one. An app whose task started with a contract, or
+// that names an outside API's address, keeps its contract: without it nothing checks what the app calls. Both facts
+// of the leaf only make the check stricter; no file of the leaf relaxes it.
+func TestStandaloneContractIsKeptOnceTheAppHasOne(t *testing.T) {
+	t.Parallel()
+	const c = "contracts/api.openapi.yaml"
+	url := "https://stories.example.org\n"
+	refused := func(t *testing.T, dir, want string) {
+		t.Helper()
+		if code, out := shaped(t, dir, shapeTools(t), "web-contract.sh", alone); code == 0 || !strings.Contains(out, want) {
+			t.Errorf("want a failure that says %q: exit %d\n%s", want, code, out)
+		}
+	}
+	for name, commit := range map[string]bool{"committed": true, "in the working tree": false} {
+		t.Run("the contract of the task's start is gone, "+name, func(t *testing.T) {
+			t.Parallel()
+			dir := repo(t, map[string]string{"package.json": "{}", c: "openapi: 3.1.0\n", "outside-api.url": url})
+			git(t, dir, "switch", "-q", "-c", "work")
+			for _, f := range []string{c, "outside-api.url"} {
+				if err := os.Remove(filepath.Join(dir, f)); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if commit {
+				git(t, dir, "commit", "-qam", "drop the outside API")
+			}
+			refused(t, dir, "the task started with "+c)
+		})
+	}
+	t.Run("an address with no contract", func(t *testing.T) {
+		t.Parallel()
+		refused(t, repo(t, map[string]string{"package.json": "{}", "outside-api.url": url}), "outside-api.url names an outside API")
+	})
+	t.Run("an address as a link to nothing", func(t *testing.T) {
+		t.Parallel()
+		dir := repo(t, map[string]string{"package.json": "{}"})
+		if err := os.Symlink("gone", filepath.Join(dir, "outside-api.url")); err != nil {
+			t.Fatal(err)
+		}
+		refused(t, dir, "outside-api.url names an outside API")
+	})
+}
