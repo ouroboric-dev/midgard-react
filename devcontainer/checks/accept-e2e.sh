@@ -6,8 +6,8 @@
 # calls every operation of the API's contract through the web server (the contract probe, lib/probe.mjs) and runs
 # its Playwright specs against both. The leaves are at repos/api and repos/web unless
 # YGG_API_DIR and YGG_WEB_DIR say otherwise. A product with no server of its own has no API leaf (no folder
-# for it): then the oasdiff, build and start steps are skipped, and the web app runs its specs against a mock
-# of its own copy of the contract (Prism), or against no API when it has no copy. Run in the top folder of the snapshot.
+# for it): then the oasdiff, build and start steps are skipped, and the standalone web app runs its specs
+# against a mock of its copy of the outside API's contract (Prism), or with no API when it has no copy. Run in the top folder of the snapshot.
 set -euo pipefail
 # shellcheck source-path=SCRIPTDIR source=web-configs.sh
 . "$(dirname "$0")/web-configs.sh"

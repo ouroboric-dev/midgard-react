@@ -7,6 +7,7 @@
 set -euo pipefail
 # shellcheck source-path=SCRIPTDIR source=web-configs.sh
 . "$(dirname "$0")/web-configs.sh"
+ygg_shape "$@"
 # shellcheck source-path=SCRIPTDIR source=lib/result.sh
 . "$(dirname "$0")/lib/result.sh"
 mock_port="${YGG_MOCK_PORT:-4010}" app_port="${YGG_APP_PORT:-4173}" wait_s="${YGG_E2E_WAIT:-60}"
@@ -41,17 +42,27 @@ ygg_protected
 ygg_logged build "npm ci failed" npm ci --ignore-scripts --no-audit --no-fund
 ygg_stage build "the baked tool configs could not be installed in the leaf"
 ygg_configs_install "$PWD"
-echo "== mock API from contracts/api.openapi.yaml"
-prism mock --host 127.0.0.1 --port "$mock_port" contracts/api.openapi.yaml >"$log/mock.log" 2>&1 &
-pids+=($!)
-wait_for "$mock_port" mock
+# A standalone app with no contract calls no API: no mock, and an empty API_URL, so its server forwards nothing.
+api_url=""
+if [ -z "$ygg_standalone" ] || [ -f contracts/api.openapi.yaml ]; then
+  echo "== mock API from contracts/api.openapi.yaml"
+  prism mock --host 127.0.0.1 --port "$mock_port" contracts/api.openapi.yaml >"$log/mock.log" 2>&1 &
+  pids+=($!)
+  wait_for "$mock_port" mock
+  api_url="http://127.0.0.1:$mock_port"
+fi
 echo "== build"
 ygg_logged build "the theme could not be made from design/" ygg_theme "$PWD"
 ygg_logged type "tsc failed" node_modules/.bin/tsc --noEmit -p .ygg-tsconfig.json
 ygg_logged build "vite build failed" node_modules/.bin/vite build --config .ygg-vite.config.ts
 echo "== app"
 # vite itself, not npx: the pid kept is the server's, so stopping it stops the server.
-(API_URL="http://127.0.0.1:$mock_port" exec node_modules/.bin/vite preview --config .ygg-vite.config.ts --host 127.0.0.1 --port "$app_port" --strictPort) >"$log/app.log" 2>&1 &
+if [ -n "$ygg_standalone" ]; then
+  # The baked standalone server, as the product runs: it answers each address with its page.
+  (exec env -u DIST PORT="$app_port" HOST=127.0.0.1 API_URL="$api_url" node "$ygg_serve") >"$log/app.log" 2>&1 &
+else
+  (API_URL="$api_url" exec node_modules/.bin/vite preview --config .ygg-vite.config.ts --host 127.0.0.1 --port "$app_port" --strictPort) >"$log/app.log" 2>&1 &
+fi
 pids+=($!)
 wait_for "$app_port" app
 echo "== playwright"

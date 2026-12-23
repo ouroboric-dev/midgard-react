@@ -7,6 +7,7 @@
 set -euo pipefail
 # shellcheck source-path=SCRIPTDIR source=web-configs.sh
 . "$(dirname "$0")/web-configs.sh"
+ygg_shape "$@"
 # shellcheck source-path=SCRIPTDIR source=lib/result.sh
 . "$(dirname "$0")/lib/result.sh"
 # shellcheck source-path=SCRIPTDIR source=lib/fidelity.sh

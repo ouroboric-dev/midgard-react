@@ -506,8 +506,9 @@ func TestTheTemplatesToolConfigsAreTheBakedOnes(t *testing.T) {
 	// deps-policy.json is data for web-deps.sh, not a tool config (see deps_test.go); serve.mjs is the server the
 	// acceptance run starts (TestBakedServeIsTheTemplates); theme.mjs makes the theme before a rung builds
 	// (theme_test.go).
-	if len(entries) != len(bakedConfigs)+3 {
-		t.Errorf("devcontainer/checks/config has %d files, want the %d tool configs %v, deps-policy.json, serve.mjs and theme.mjs", len(entries), len(bakedConfigs), bakedConfigs)
+	// standalone/ holds the build config and the server of a leaf with no API leaf (standalone_checks_test.go).
+	if len(entries) != len(bakedConfigs)+4 {
+		t.Errorf("devcontainer/checks/config has %d entries, want the %d tool configs %v, deps-policy.json, serve.mjs, theme.mjs and standalone/", len(entries), len(bakedConfigs), bakedConfigs)
 	}
 	for _, name := range []string{"serve.mjs", "theme.mjs", "deps-policy.json"} {
 		if _, err := os.Stat(bakedPath(name)); err != nil {

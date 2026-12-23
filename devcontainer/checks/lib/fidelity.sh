@@ -32,7 +32,7 @@ ygg_fidelity() { # leaf folder (built), the reference's hash before the build
   local rc=0 findings
   echo "== fidelity: /styleguide beside the design input's reference page"
   findings="$(mktemp "${ygg_out:-${TMPDIR:-/tmp}}/fidelity.XXXXXX")"
-  ygg_logged other "fidelity: the comparison could not run" node "$(dirname "${BASH_SOURCE[0]}")/fidelity.mjs" "$1" "$findings" "$2" || rc=$?
+  ygg_logged other "fidelity: the comparison could not run" node "$(dirname "${BASH_SOURCE[0]}")/fidelity.mjs" "$1" "$findings" "$2" ${ygg_standalone:+standalone} || rc=$?
   if [ -s "$findings" ]; then
     ygg_stage test "fidelity: the product differs from the design input" "$findings" lines
   fi

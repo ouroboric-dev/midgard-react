@@ -11,6 +11,7 @@ set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 # shellcheck source-path=SCRIPTDIR source=web-configs.sh
 . "$here/web-configs.sh"
+ygg_shape "$@"
 # shellcheck source-path=SCRIPTDIR source=lib/result.sh
 . "$here/lib/result.sh"
 mock_port="${YGG_MOCK_PORT:-4010}" app_port="${YGG_APP_PORT:-4173}" wait_s="${YGG_E2E_WAIT:-60}"
@@ -45,16 +46,20 @@ ygg_protected
 ygg_logged build "npm ci failed" npm ci --ignore-scripts --no-audit --no-fund
 ygg_stage build "the baked tool configs could not be installed in the leaf"
 ygg_configs_install "$PWD"
-echo "== mock API from contracts/api.openapi.yaml"
-prism mock --host 127.0.0.1 --port "$mock_port" contracts/api.openapi.yaml >"$log/mock.log" 2>&1 &
-pids+=($!)
-wait_for "$mock_port" mock
+api_url=""
+if [ -z "$ygg_standalone" ] || [ -f contracts/api.openapi.yaml ]; then
+  echo "== mock API from contracts/api.openapi.yaml"
+  prism mock --host 127.0.0.1 --port "$mock_port" contracts/api.openapi.yaml >"$log/mock.log" 2>&1 &
+  pids+=($!)
+  wait_for "$mock_port" mock
+  api_url="http://127.0.0.1:$mock_port"
+fi
 echo "== build"
 ygg_logged build "the theme could not be made from design/" ygg_theme "$PWD"
 ygg_logged build "vite build failed" node_modules/.bin/vite build --config .ygg-vite.config.ts
 echo "== app"
 # The baked server, serving ./dist with no store behind it.
-(exec env -u S3_ENDPOINT -u S3_BUCKET -u DIST PORT="$app_port" HOST=127.0.0.1 API_URL="http://127.0.0.1:$mock_port" node "$ygg_serve") >"$log/app.log" 2>&1 &
+(exec env -u S3_ENDPOINT -u S3_BUCKET -u DIST PORT="$app_port" HOST=127.0.0.1 API_URL="$api_url" node "$ygg_serve") >"$log/app.log" 2>&1 &
 pids+=($!)
 wait_for "$app_port" app
 echo "== axe-core on every route, light and dark"

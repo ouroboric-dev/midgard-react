@@ -1,0 +1,425 @@
+/* The component recipes of the token contract, as the design input's reference/components.css builds them. Every
+   value comes from the theme; the numbers here are the recipes' own. data-variant chooses the variant, and a
+   data-state attribute draws a state as its pseudo-class does (/styleguide shows each state with it). These are in
+   the components layer, so a utility class on a component wins over its recipe. */
+
+/* The pressable parts are a button, a link and a navigation link: hover lowers each one's brightness by 7%, active
+   scales it to 0.97, both over the motion tokens, and a device that asks for reduced motion gets no animation and no
+   scale. */
+
+/* Buttons. */
+.ui-button {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  min-height: var(--target);
+  padding: 0 var(--space-4);
+  border: 1.5px solid var(--color-accent);
+  border-radius: var(--radius-button);
+  font-family: var(--font-ui);
+  font-size: var(--text-small);
+  font-weight: var(--weight-ui-strong);
+  line-height: 1;
+  cursor: pointer;
+  text-decoration: none;
+  transition:
+    filter var(--motion-duration) var(--motion-easing),
+    transform var(--motion-duration) var(--motion-easing);
+}
+.ui-button[data-variant="filled"] {
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+}
+.ui-button[data-variant="outlined"] {
+  background: transparent;
+  color: var(--color-accent-text);
+}
+.ui-button[data-variant="soft"] {
+  background: color-mix(in srgb, var(--color-accent) 16%, var(--color-bg));
+  border-color: color-mix(in srgb, var(--color-accent) 16%, var(--color-bg));
+  color: var(--color-accent-text);
+}
+.ui-button:is(:hover, [data-state="hover"]) {
+  filter: brightness(0.93);
+}
+.ui-button:is(:active, [data-state="active"]) {
+  transform: scale(0.97);
+}
+.ui-button:is(:disabled, [aria-disabled="true"]) {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* Links. A link stays a run of text, so that it wraps with its sentence: CSS scales it only where it is a box of its
+   own, as an item of a flex or grid row is. */
+.ui-link {
+  color: var(--color-accent-text);
+  transition:
+    filter var(--motion-duration) var(--motion-easing),
+    transform var(--motion-duration) var(--motion-easing);
+}
+.ui-link[data-variant="underlined"] {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.ui-link[data-variant="colour"] {
+  text-decoration: none;
+}
+.ui-link[data-variant="colour"]:is(:hover, [data-state="hover"]) {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.ui-link:is(:hover, [data-state="hover"]) {
+  filter: brightness(0.93);
+}
+.ui-link:is(:active, [data-state="active"]) {
+  transform: scale(0.97);
+}
+.ui-link[aria-disabled="true"] {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* Fields: a label above, a control, an error beneath. A checkbox or a radio button is not drawn as a text control: it
+   keeps its own size and sits beside its label, and the row of the two, which a finger presses, has the target
+   height. */
+.ui-field {
+  display: grid;
+  /* A field beside a taller one keeps its control's height. */
+  align-content: start;
+  gap: var(--space-1);
+  font-family: var(--font-ui);
+  font-size: var(--text-small);
+  font-weight: var(--weight-ui);
+  color: var(--color-text);
+  /* As a label has it: the reference's field is one. */
+  cursor: default;
+}
+.ui-field:has(> [data-part="control"]:is([type="checkbox"], [type="radio"])) {
+  display: flex;
+  align-items: center;
+  min-height: var(--target);
+}
+.ui-field [data-part="control"]:is([type="checkbox"], [type="radio"]) {
+  flex: none;
+  margin: 0;
+}
+.ui-field [data-part="control"]:where(:not([type="checkbox"], [type="radio"])) {
+  box-sizing: border-box;
+  min-height: var(--target);
+  padding: 0 var(--space-3);
+  background: var(--color-surface);
+  color: var(--color-text);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  font-family: var(--font-body);
+  font-size: var(--text-body);
+  /* As the browser draws a control: the reference sets neither. */
+  font-weight: normal;
+  line-height: normal;
+}
+.ui-field [data-part="control"]::placeholder {
+  color: var(--color-muted);
+}
+.ui-field [data-part="control"][aria-invalid="true"] {
+  border-color: var(--color-crit);
+}
+.ui-field [data-part="error"] {
+  color: var(--color-crit);
+  font-weight: var(--weight-ui);
+}
+.ui-field [data-part="control"]:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* Cards. */
+.ui-card {
+  box-sizing: border-box;
+  display: grid;
+  gap: var(--space-1);
+  align-content: start;
+  padding: var(--space-3);
+  border-radius: var(--radius-lg);
+  color: var(--color-text);
+}
+.ui-card [data-part="title"] {
+  margin: 0;
+  font-family: var(--font-heading);
+  font-size: var(--text-h3);
+  font-weight: var(--weight-heading-strong);
+  line-height: var(--leading-heading);
+}
+.ui-card p {
+  margin: 0;
+  font-family: var(--font-body);
+}
+.ui-card[data-variant="bordered"] {
+  background: var(--color-bg);
+  border: 1px solid var(--color-border);
+}
+.ui-card[data-variant="surface"] {
+  background: var(--color-surface);
+}
+.ui-card[data-variant="raised"] {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  box-shadow: var(--shadow-card);
+}
+
+/* Messages. The tone sets --tone: the success, attention or error colour. */
+.ui-message {
+  box-sizing: border-box;
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  font-family: var(--font-body);
+  font-size: var(--text-small);
+}
+.ui-message[data-tone="ok"] {
+  --tone: var(--color-ok);
+}
+.ui-message[data-tone="warn"] {
+  --tone: var(--color-warn);
+}
+.ui-message[data-tone="crit"] {
+  --tone: var(--color-crit);
+}
+.ui-message[data-variant="tint"] {
+  background: color-mix(in srgb, var(--tone) 10%, var(--color-bg));
+  color: var(--tone);
+}
+.ui-message[data-variant="bar"] {
+  background: var(--color-surface);
+  color: var(--tone);
+  border-left: 3px solid var(--tone);
+  border-radius: 0 var(--radius-md) var(--radius-md) 0;
+}
+
+/* Navigation: the logo at the start, or centred with the links beneath. */
+.ui-navigation {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  background: var(--color-bg);
+  border-bottom: 1px solid var(--color-border);
+  font-family: var(--font-ui);
+  font-size: var(--text-small);
+  font-weight: var(--weight-ui);
+  color: var(--color-text);
+}
+.ui-navigation[data-variant="centre"] {
+  flex-direction: column;
+  justify-content: center;
+}
+.ui-navigation a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--target);
+  color: var(--color-text);
+  text-decoration: none;
+  transition:
+    filter var(--motion-duration) var(--motion-easing),
+    transform var(--motion-duration) var(--motion-easing);
+}
+.ui-navigation a[aria-current="page"] {
+  color: var(--color-accent-text);
+}
+.ui-navigation a:is(:hover, [data-state="hover"]) {
+  filter: brightness(0.93);
+}
+.ui-navigation a:is(:active, [data-state="active"]) {
+  transform: scale(0.97);
+}
+.ui-navigation [data-part="links"] {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  align-items: center;
+}
+.ui-logo {
+  display: block;
+  height: var(--target);
+  width: auto;
+}
+.ui-wordmark {
+  font-family: var(--font-wordmark);
+  font-size: var(--text-h2);
+  font-weight: var(--weight-wordmark);
+}
+
+/* A stand-in for a picture on /styleguide, as the reference page draws one. */
+.ui-sample {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  background: color-mix(in srgb, var(--color-accent) 35%, var(--color-surface));
+}
+
+/* Images. */
+.ui-image {
+  display: block;
+  max-width: 100%;
+}
+.ui-image[data-variant="rounded"] {
+  border-radius: var(--radius-md);
+}
+.ui-image[data-variant="framed"] {
+  border: var(--space-1) solid var(--color-bg);
+  /* Set by theme.mjs: the product's source holds no shadow of its own. */
+  box-shadow: var(--frame-shadow);
+}
+
+/* Icons. A company's icon (data-icon) keeps the paint of its own file; the variants style only the stand-in star that
+   the styleguide shows before the company chooses its set. */
+.ui-icon {
+  display: inline-block;
+  width: 22px;
+  height: 22px;
+  color: var(--color-accent-text);
+}
+/* Inside a component, an icon takes the component's colour and the size of its text. */
+:is(.ui-button, .ui-link, .ui-field, .ui-message, .ui-navigation) .ui-icon {
+  width: 1.25em;
+  height: 1.25em;
+  color: inherit;
+}
+.ui-icon:not([data-icon])[data-variant="outline"] * {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linejoin: round;
+}
+.ui-icon:not([data-icon])[data-variant="filled"] * {
+  fill: currentColor;
+  stroke: none;
+}
+.ui-icon-alone {
+  display: inline-grid;
+  place-items: center;
+  min-width: var(--target);
+  min-height: var(--target);
+}
+
+/* Layout: a page, a stack, a row and a grid, made of the spacing scale only, as the design input's
+   reference/components.css has them, under the same names: a prototype's layout classes are the product's. They set no
+   colour, face, weight or size of text. The widths are the layout's own numbers, which no token names: a page is 72rem
+   wide at most (30rem for a page of fields), a line of text 65 characters, and a column of a grid 16rem at least. */
+.ds-page {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 72rem;
+  margin-inline: auto;
+  padding: var(--space-5) var(--space-4) var(--space-6);
+}
+.ds-page[data-width="narrow"] {
+  max-width: 30rem;
+}
+.ds-stack {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: var(--space-3);
+}
+.ds-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+.ds-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: var(--space-4);
+}
+/* data-gap chooses the gap. Its rule is written once for each step of the company's spacing scale, so theme.mjs writes
+   it, into this layer: :is(.ds-stack, .ds-row, .ds-grid)[data-gap="1"] { gap: var(--space-1); } and so on. */
+
+/* A link that stands alone in a row is pressed as a button is: it has the target height. In a stack, a link or a
+   button keeps its own width. A list that is a stack, a row or a grid is laid out, not marked. */
+.ds-row > a:where(:not(.ui-button)) {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--target);
+}
+.ds-stack > :where(a, button) {
+  justify-self: start;
+}
+:where(ul, ol):is(.ds-stack, .ds-row, .ds-grid) {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+/* Plain content inside a page takes its space from the scale, so that content with no layout class does not touch.
+   The blocks of the page are set well apart. In a block with no class, what follows another thing is a step below it,
+   and a link or a button that follows a link or a button is a step after it. A control is never wider than its
+   place. */
+.ds-page :where(h1, h2, h3, h4, h5, h6, p, ul, ol, dl, dd, figure) {
+  margin: 0;
+}
+.ds-page :where(p, li, dt, dd):where(:not([class])) {
+  max-width: 65ch;
+}
+.ds-page:where(:not(.ds-stack, .ds-row, .ds-grid)) > :where(* + *) {
+  margin-block-start: var(--space-6);
+}
+.ds-page
+  :where(section, article, aside, header, footer, form, div):where(:not([class], [data-component], [data-part]))
+  > :where(* + *) {
+  margin-block-start: var(--space-3);
+}
+.ds-page
+  :where(section, article, aside, header, footer, form, div):where(:not([class], [data-component], [data-part]))
+  > :where(a, button)
+  + :where(a, button) {
+  margin-inline-start: var(--space-3);
+}
+.ds-page :where(ul, ol, dl):where(:not([class])) {
+  display: grid;
+  gap: var(--space-1);
+}
+.ds-page :where(ul, ol):where(:not([class])) {
+  padding-inline-start: var(--space-4);
+  /* As the browser marks a list: the reference keeps the markers, which Tailwind's reset takes away. */
+  list-style: revert;
+}
+.ds-page :where(figure) {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-1);
+}
+.ds-page :where(input, select, textarea) {
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
+}
+
+/* The focus ring of every pressable part. */
+.ui-button:is(:focus-visible, [data-state="focus"]),
+.ui-link:is(:focus-visible, [data-state="focus"]),
+.ui-navigation a:is(:focus-visible, [data-state="focus"]),
+.ui-field [data-part="control"]:focus-visible,
+.ui-field[data-state="focus"] [data-part="control"] {
+  outline: var(--focus-width) solid var(--focus-color);
+  outline-offset: var(--focus-offset);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ui-button,
+  .ui-link,
+  .ui-navigation a {
+    transition: none;
+  }
+  .ui-button:is(:active, [data-state="active"]),
+  .ui-link:is(:active, [data-state="active"]),
+  .ui-navigation a:is(:active, [data-state="active"]) {
+    transform: none;
+  }
+}

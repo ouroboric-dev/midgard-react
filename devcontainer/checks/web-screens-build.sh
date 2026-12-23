@@ -8,6 +8,7 @@ set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 # shellcheck source-path=SCRIPTDIR source=web-configs.sh
 . "$here/web-configs.sh"
+ygg_shape "$@"
 # shellcheck source-path=SCRIPTDIR source=lib/result.sh
 . "$here/lib/result.sh"
 trap 'rc=$?; ygg_configs_remove; ygg_finish "$rc"' EXIT

@@ -6,7 +6,7 @@
 # first and the dependency policy (deps) beside the security rung; rung 6 is the three reviewers in the graph; the
 # acceptance run is the pointer move's, and rung 7 is the grader's.
 name: midgard-react
-version: 0.2.0
+version: 0.3.0
 checks:
   tokens: [/opt/ygg/checks/web-tokens.sh]
   # Screen boundaries (spec §9.5, UI checks): a leaf whose main holds screen-model.md keeps to the screen model.
@@ -52,6 +52,27 @@ leaf:
   # The copy of the API leaf's contract that this app generates its types from, and the rung that compares it with the
   # API leaf's contract, which Odin writes into the leaf for that rung (change contract-input).
   contract_copy: {path: contracts/api.openapi.yaml, check: contract}
+  # A web leaf that consumes no leaf (change 2026-12-23-web-only-product): no API of its own, no store, and each page
+  # written as HTML when the app is built. Its contract, when it has one, is an outside API's. A rung that builds or
+  # serves is told the shape on its command line, never by a file of the leaf.
+  standalone:
+    template: templates/web-standalone
+    settings:
+      PORT:
+        value: "3000"
+      HOST:
+        value: 0.0.0.0
+    checks: [tokens, boundaries, static, unit, tdd, contract, deps, security, e2e, a11y, pages, screens-build, screens]
+    commands:
+      static: [/opt/ygg/checks/web-static.sh, standalone]
+      contract: [/opt/ygg/checks/web-contract.sh, standalone]
+      e2e: [/opt/ygg/checks/web-e2e.sh, standalone]
+      a11y: [/opt/ygg/checks/web-a11y.sh, standalone]
+      # Every page opened with scripts off: a heading and text.
+      pages: [/opt/ygg/checks/web-pages.sh, standalone]
+      screens-build: [/opt/ygg/checks/web-screens-build.sh, standalone]
+      screens: [/opt/ygg/checks/web-screens.sh, standalone]
+      fidelity: [/opt/ygg/checks/web-fidelity.sh, standalone]
 # The scenarios of a graph with scenarios (change binding-contract-and-scenarios): the acceptance check that runs them
 # with playwright-bdd on the acceptance stack, and the step patterns every scenario step must match, which Odin gives
 # the scenarios step (scenario_steps). Odin runs the check typed, with the scenarios and the tags of the ids that are
