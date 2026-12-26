@@ -304,7 +304,8 @@ func TestTheDesignCopyIsTheRunsDesignInput(t *testing.T) {
 				t.Fatalf("the copy as written: exit %d\n%s", code, out)
 			}
 			c.apply(t, dir)
-			if code, out := tokens(t, dir); code == 0 || !strings.Contains(out, c.want) {
+			// The hash may be the one of the website's own design, so no message calls it the run's design input.
+			if code, out := tokens(t, dir); code == 0 || !strings.Contains(out, c.want) || strings.Contains(out, "the run's design input") {
 				t.Errorf("exit %d, want %q\n%s", code, c.want, out)
 			}
 		})
@@ -312,7 +313,8 @@ func TestTheDesignCopyIsTheRunsDesignInput(t *testing.T) {
 	t.Run("a copy that is main's but not the run's", func(t *testing.T) {
 		t.Parallel()
 		code, out := tokens(t, uiLeaf(t, nil), designEnv+"="+fixtureAltHash)
-		if code == 0 || !strings.Contains(out, "design:1: design-copy:") || !strings.Contains(out, fixtureAltHash) {
+		if code == 0 || !strings.Contains(out, "design:1: design-copy:") || !strings.Contains(out, fixtureAltHash) ||
+			!strings.Contains(out, "a person changed design/ on main during the run: start a new run") {
 			t.Errorf("exit %d\n%s", code, out)
 		}
 	})
@@ -322,9 +324,15 @@ func TestTheDesignCopyIsTheRunsDesignInput(t *testing.T) {
 		t.Parallel()
 		for name, dir := range map[string]string{"with design/": uiLeaf(t, map[string]string{".env": designEnv + "=" + fixtureHash + "\n", "design.sha256": fixtureHash}),
 			"without": repo(t, map[string]string{"package.json": "{}"})} {
-			if code, out := script(t, dir, "", "web-tokens.sh", designEnv+"="); code == 0 || !strings.Contains(out, designEnv) ||
-				!strings.Contains(out, "commit a whole design input at design/ to main, or start the run with --design") {
-				t.Errorf("%s: exit %d\n%s", name, code, out)
+			code, out := script(t, dir, "", "web-tokens.sh", designEnv+"=")
+			if code == 0 {
+				t.Errorf("%s: exit 0\n%s", name, out)
+			}
+			for _, want := range []string{designEnv, "or an older ygg gave none", "commit a whole design input at design/ to main, then start a new run",
+				"--design helps only with a graph that copies that folder into the website"} {
+				if !strings.Contains(out, want) {
+					t.Errorf("%s: the check does not say %q\n%s", name, want, out)
+				}
 			}
 		}
 	})
