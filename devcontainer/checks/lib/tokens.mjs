@@ -1,5 +1,6 @@
 // tokens.mjs is the UI check of a web leaf (spec §9.5), run in the leaf's top folder by web-tokens.sh:
-//   design copy: design/ is the run's design input, by the hash the run gives in YGG_DESIGN_SHA256;
+//   design copy: design/ is the run's design input or, without one, what it was at the commit that the website's branch
+//                starts from, by the hash the run gives in YGG_DESIGN_SHA256;
 //   token use:   the product's source sets no colour, font family, font size, radius, shadow or duration of its own.
 // The product's source is src/ (without the generated src/theme.css), index.html, the stylesheets, pages and scripts
 // of public/, and any code or style file of the leaf that one of those imports. The leaf is untrusted: nothing of it
@@ -36,12 +37,12 @@ function designCopy() {
   const want = process.env.YGG_DESIGN_SHA256 ?? "";
   const say = (file, message) => add(file, 1, "design-copy", message);
   if (!/^[0-9a-f]{64}$/.test(want)) {
-    say("design", "the run gave no hash of a design input (YGG_DESIGN_SHA256), so design/ cannot be compared with it; a run with a leaf that has a user interface is started with --design");
+    say("design", "the run gave no hash to compare design/ with (YGG_DESIGN_SHA256): this website had no whole design input at design/ at the commit that its branch starts from, or an older ygg gave none; no task can mend this: commit a whole design input at design/ to main, then start a new run; --design helps only with a graph that copies that folder into the website");
     return;
   }
   const top = stat("design");
   if (!top?.isDirectory()) {
-    say("design", `design/ ${top ? "is not a folder" : "is missing"}; it is the run's design input, which no task changes`);
+    say("design", `design/ ${top ? "is not a folder" : "is missing"}; the run checks it against the design that it recorded, and no task changes it`);
     return;
   }
   const files = []; // [path inside design/, as bytes]
@@ -68,7 +69,7 @@ function designCopy() {
     walk(Buffer.from(path.join(leaf, "design")), Buffer.alloc(0));
   } catch (e) {
     if (!(e instanceof RangeError)) throw e;
-    say("design", `design/ holds more than ${maxFiles} files or ${maxBytes} bytes, so it is not the run's design input`);
+    say("design", `design/ holds more than ${maxFiles} files or ${maxBytes} bytes, so it is not a design input`);
     return;
   }
   const hash = crypto.createHash("sha256");
@@ -78,7 +79,7 @@ function designCopy() {
   }
   const got = hash.digest("hex");
   if (got === want && !bad) return;
-  const why = `design/ differs from the run's design input (the run records sha256:${want}, this is sha256:${got}); no task changes it: put it back as the task found it (git show main:<file> > <file>) and delete what was added`;
+  const why = `design/ differs from the design that the run recorded (sha256:${want}, this is sha256:${got}); no task changes it: put it back as the task found it (git show main:<file> > <file>) and delete what was added; if main has another design/ than the task started from, change nothing and say so`;
   const changed = changedSinceMain();
   if (changed.length === 0) say("design", why);
   for (const file of changed) say(file, why);
