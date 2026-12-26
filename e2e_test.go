@@ -244,7 +244,7 @@ func TestAcceptanceOfAWebOnlyProductRunsTheWebAppAgainstItsOwnMock(t *testing.T)
 	serveArg := filepath.Join("config", "standalone", "serve.mjs") + " API_URL="
 	bin := mk()
 	dir := leaf(t, map[string]string{"repos/web/contracts/api.openapi.yaml": "openapi: 3.1.0\n", "repos/web/outside-api.url": "https://real.example.org\n"})
-	code, out := script(t, dir, bin, "accept-e2e.sh", env...)
+	code, out := shaped(t, dir, bin, "accept-e2e.sh", alone, env...)
 	got := calls(bin)
 	for _, want := range []string{"prism mock --host 127.0.0.1 --port " + strconv.Itoa(apiPort) + " contracts/api.openapi.yaml", "vite build config=standalone",
 		serveArg + "http://127.0.0.1:" + strconv.Itoa(apiPort) + "\n", "playwright E2E_URL=http://127.0.0.1:" + strconv.Itoa(appPort)} {
@@ -261,7 +261,7 @@ func TestAcceptanceOfAWebOnlyProductRunsTheWebAppAgainstItsOwnMock(t *testing.T)
 	}
 	// With no contract either, the web app calls no API, whatever address its file names.
 	bin = mk()
-	code, out = script(t, leaf(t, map[string]string{"repos/web/package.json": "{}", "repos/web/outside-api.url": "https://real.example.org\n"}), bin, "accept-e2e.sh", env...)
+	code, out = shaped(t, leaf(t, map[string]string{"repos/web/package.json": "{}", "repos/web/outside-api.url": "https://real.example.org\n"}), bin, "accept-e2e.sh", alone, env...)
 	if got := calls(bin); code != 0 || strings.Contains(got, "prism") || !strings.Contains(got, serveArg+"\n") || !strings.Contains(got, "playwright") {
 		t.Errorf("no API and no contract: exit %d, calls %q\n%s", code, got, out)
 	}
@@ -402,7 +402,7 @@ func TestE2EStoreFlag(t *testing.T) {
 	stub(t, bin, "go", "exit 0\n")
 	webTools(t, bin, webE2ETools(bin))
 	dir = leaf(t, map[string]string{"repos/web/contracts/api.openapi.yaml": "openapi: 3.1.0\n"})
-	code, out = script(t, dir, bin, "accept-e2e.sh", "YGG_API_PORT="+strconv.Itoa(apiPort), "YGG_APP_PORT="+strconv.Itoa(appPort), "YGG_E2E_WAIT=5", "YGG_E2E_STORE=1")
+	code, out = shaped(t, dir, bin, "accept-e2e.sh", alone, "YGG_API_PORT="+strconv.Itoa(apiPort), "YGG_APP_PORT="+strconv.Itoa(appPort), "YGG_E2E_WAIT=5", "YGG_E2E_STORE=1")
 	if got := calls(bin); code != 0 || !strings.Contains(got, "YGG_E2E_STORE=unset") {
 		t.Errorf("accept with no API: exit %d\n%s\n%s", code, out, got)
 	}

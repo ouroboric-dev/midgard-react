@@ -5,12 +5,16 @@
 # Postgres, builds the web app, compares its /styleguide with its design input (the fidelity check, lib/fidelity.sh),
 # calls every operation of the API's contract through the web server (the contract probe, lib/probe.mjs) and runs
 # its Playwright specs against both. The leaves are at repos/api and repos/web unless
-# YGG_API_DIR and YGG_WEB_DIR say otherwise. A product with no server of its own has no API leaf (no folder
-# for it): then the oasdiff, build and start steps are skipped, and the standalone web app runs its specs
-# against a mock of its copy of the outside API's contract (Prism), or with no API when it has no copy. Run in the top folder of the snapshot.
+# YGG_API_DIR and YGG_WEB_DIR say otherwise. With no argument the web app has an API leaf, and the check fails when its
+# folder is not there. With "standalone" (the pack's leaf.standalone.commands) it has none, whatever else the project
+# holds: then the oasdiff, build and start steps are skipped, and the web app runs its specs against a mock of its copy
+# of the outside API's contract (Prism), or with no API when it has no copy. Run in the top folder of the snapshot.
 set -euo pipefail
 # shellcheck source-path=SCRIPTDIR source=web-configs.sh
 . "$(dirname "$0")/web-configs.sh"
+ygg_shape "$@"
+# shellcheck disable=SC2034 # read by lib/product.sh
+ygg_product_shape=word
 # The pack names this check accept (pack.yaml), not after the script.
 YGG_CHECK_NAME=accept
 # shellcheck source-path=SCRIPTDIR source=lib/result.sh
@@ -20,6 +24,20 @@ YGG_CHECK_NAME=accept
 # shellcheck source-path=SCRIPTDIR source=lib/product.sh
 . "$(dirname "$0")/lib/product.sh"
 trap 'rc=$?; ygg_finish "$rc"' EXIT
+refuse() { # message
+  ygg_stage other "$1"
+  echo "$1"
+  exit 1
+}
+# A ygg from before YGG_WEB_DIR runs this check once for the realm, on repos/web, with the command of any of its web
+# leaves. Beside an API leaf the word can then be another website's, and a mock would stand in for this one's real API.
+if [ "$has_api" -eq 0 ] && [ -z "${YGG_WEB_DIR:-}" ] && [ -e "$api" ]; then
+  refuse "accept: the project has an API at $api, and this ygg does not say which website is checked (YGG_WEB_DIR): update ygg"
+fi
+[ -d "$web" ] || refuse "accept: there is no website at $web. A ygg that does not say where the website is (YGG_WEB_DIR) needs an update"
+if [ "$has_api" -eq 1 ] && [ ! -d "$api" ]; then
+  refuse "accept: the website $web consumes an API, and there is no folder $api for it. Put the API's repository there, or take consumes out of the website's entry in umbrella.yaml when it has no API in this project. A ygg that does not say where the API is (YGG_API_DIR) needs an update"
+fi
 # Taken before anything of a leaf runs (the API, the web app's build): the fidelity check compares with this page.
 reference="$(ygg_fidelity_reference "$web")"
 if [ "$has_api" -eq 1 ]; then

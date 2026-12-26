@@ -439,7 +439,7 @@ func TestTheRungsThatBuildGenerateTheThemeWithTheBakedGenerator(t *testing.T) {
 	for name, body := range files {
 		web["repos/web/"+name] = body
 	}
-	code, out := script(t, leaf(t, web), bin, "accept-e2e.sh", "YGG_API_PORT="+strconv.Itoa(freePort(t)), "YGG_APP_PORT="+strconv.Itoa(freePort(t)), "YGG_E2E_WAIT=5")
+	code, out := shaped(t, leaf(t, web), bin, "accept-e2e.sh", alone, "YGG_API_PORT="+strconv.Itoa(freePort(t)), "YGG_APP_PORT="+strconv.Itoa(freePort(t)), "YGG_E2E_WAIT=5")
 	if got := calls(bin); code != 0 || !strings.Contains(got, "--color-bg: #ABCDEF;") || strings.Contains(got, "THE LEAF OWN") {
 		t.Errorf("accept-e2e.sh: exit %d, calls %q\n%s", code, got, out)
 	}

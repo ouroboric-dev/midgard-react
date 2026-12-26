@@ -317,8 +317,11 @@ change a task makes to its leaf changes what is checked. An argument a rung does
   the real service.
 - `web-pages` (the rung `pages`, after `a11y`) opens every `.html` file of the build with scripts off and fails a
   page with no heading or no text beside its headings.
-- The acceptance run and the scenarios check take the shape from the product's layout: with no API leaf, the web app
-  is built and served as standalone (`lib/product.sh`).
+- The acceptance run takes the shape from its command too: `accept` with `standalone` checks the web app with no API,
+  also in a project that has one, and without the word it fails when the folder of the API is not there. Odin gives the
+  folders of the leaves in `YGG_WEB_DIR` and `YGG_API_DIR`. With `standalone`, no `YGG_WEB_DIR` and an API at `repos/api`,
+  as a ygg from before those variables runs it, the check fails and asks for a newer ygg. The scenarios check takes the
+  shape from the product's layout: with no API leaf, the web app is built and served as standalone (`lib/product.sh`).
 
 ## Routing
 

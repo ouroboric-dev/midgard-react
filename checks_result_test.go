@@ -175,7 +175,11 @@ func TestEveryCheckWritesATypedResult(t *testing.T) {
 			if c.env != nil {
 				env = append(env, c.env(t)...)
 			}
-			code, out := script(t, dir, "", c.check+".sh", env...)
+			var shape []string // the acceptance run of a website with no API leaf is told so
+			if _, ok := files["api/openapi.yaml"]; c.check == "accept-e2e" && !ok {
+				shape = alone
+			}
+			code, out := shaped(t, dir, "", c.check+".sh", shape, env...)
 			if (code == 0) != c.pass {
 				t.Fatalf("exit %d, want pass=%v\n%s", code, c.pass, out)
 			}
