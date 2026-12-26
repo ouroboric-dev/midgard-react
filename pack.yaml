@@ -6,7 +6,7 @@
 # first and the dependency policy (deps) beside the security rung; rung 6 is the three reviewers in the graph; the
 # acceptance run is the pointer move's, and rung 7 is the grader's.
 name: midgard-react
-version: 0.3.0
+version: 0.4.0
 checks:
   tokens: [/opt/ygg/checks/web-tokens.sh]
   # Screen boundaries (spec §9.5, UI checks): a leaf whose main holds screen-model.md keeps to the screen model.
@@ -73,6 +73,8 @@ leaf:
       screens-build: [/opt/ygg/checks/web-screens-build.sh, standalone]
       screens: [/opt/ygg/checks/web-screens.sh, standalone]
       fidelity: [/opt/ygg/checks/web-fidelity.sh, standalone]
+      # The acceptance check of a pointer move: with no word it wants the folder of the API.
+      accept: [/opt/ygg/checks/accept-e2e.sh, standalone]
 # The scenarios of a graph with scenarios (change binding-contract-and-scenarios): the acceptance check that runs them
 # with playwright-bdd on the acceptance stack, and the step patterns every scenario step must match, which Odin gives
 # the scenarios step (scenario_steps). Odin runs the check typed, with the scenarios and the tags of the ids that are

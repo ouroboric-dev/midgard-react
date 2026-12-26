@@ -155,7 +155,11 @@ func TestFidelityRefusesAReferenceTheBuildRewrote(t *testing.T) {
 			if before != "" {
 				files[c.prefix+"design/reference/playground.html"] = before
 			}
-			code, out := script(t, repo(t, files), bin, c.rung, "YGG_API_PORT="+strconv.Itoa(freePort(t)), "YGG_APP_PORT="+strconv.Itoa(freePort(t)), "YGG_E2E_WAIT=5")
+			var shape []string
+			if c.prefix != "" { // a project of this website alone
+				shape = alone
+			}
+			code, out := shaped(t, repo(t, files), bin, c.rung, shape, "YGG_API_PORT="+strconv.Itoa(freePort(t)), "YGG_APP_PORT="+strconv.Itoa(freePort(t)), "YGG_E2E_WAIT=5")
 			if code == 0 || !strings.Contains(out, "design/reference/playground.html changed while the leaf was built") || strings.Contains(calls(bin), "playwright ") {
 				t.Errorf("%s, %s: exit %d, calls %q\n%s", c.rung, name, code, calls(bin), out)
 			}
@@ -179,7 +183,7 @@ func TestAcceptanceComparesTheStyleguideBeforeTheLeafsSpecs(t *testing.T) {
 			web["repos/web/"+name] = body
 		}
 		env = append([]string{"YGG_API_PORT=" + strconv.Itoa(freePort(t)), "YGG_APP_PORT=" + strconv.Itoa(freePort(t)), "YGG_E2E_WAIT=5"}, env...)
-		code, out := script(t, leaf(t, web), bin, "accept-e2e.sh", env...)
+		code, out := shaped(t, leaf(t, web), bin, "accept-e2e.sh", alone, env...)
 		return code, out, calls(bin)
 	}
 	code, out, got := run(t, fidelityLeaf())

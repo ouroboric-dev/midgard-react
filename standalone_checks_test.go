@@ -1,6 +1,7 @@
 package midgard
 
 import (
+	"net"
 	"os"
 	"path/filepath"
 	"slices"
@@ -88,7 +89,7 @@ func TestAnAPILeafCannotReachTheStandaloneShapeByItsOwnFiles(t *testing.T) {
 
 func TestAShapeNoRungKnowsIsRefused(t *testing.T) {
 	t.Parallel()
-	for _, rung := range []string{"web-static.sh", "web-contract.sh", "web-e2e.sh", "web-a11y.sh", "web-screens-build.sh", "web-screens.sh", "web-fidelity.sh", "web-pages.sh"} {
+	for _, rung := range []string{"web-static.sh", "web-contract.sh", "web-e2e.sh", "web-a11y.sh", "web-screens-build.sh", "web-screens.sh", "web-fidelity.sh", "web-pages.sh", "accept-e2e.sh"} {
 		if code, out := shaped(t, repo(t, map[string]string{"package.json": "{}"}), shapeTools(t), rung, []string{"other"}); code == 0 || !strings.Contains(out, "unknown shape") {
 			t.Errorf("%s other: exit %d\n%s", rung, code, out)
 		}
@@ -156,8 +157,8 @@ func TestStandaloneRungsServeWithTheBakedServerAndNeverCallTheRealAPI(t *testing
 func TestThePackGivesAStandaloneLeafItsOwnTemplateLadderAndSettings(t *testing.T) {
 	t.Parallel()
 	p := loadPack(t)
-	if p.Version != "0.3.0" {
-		t.Errorf("version %s, want 0.3.0: a web leaf that consumes no leaf changes shape", p.Version)
+	if p.Version != "0.4.0" {
+		t.Errorf("version %s, want 0.4.0: the acceptance check takes its shape from its command", p.Version)
 	}
 	v := p.Standalone()
 	if v == p {
@@ -181,7 +182,7 @@ func TestThePackGivesAStandaloneLeafItsOwnTemplateLadderAndSettings(t *testing.T
 	if v.Leaf.Make == nil || v.Leaf.Make.Lint != p.Leaf.Make.Lint || v.Leaf.Make.Test != p.Leaf.Make.Test {
 		t.Errorf("make %+v, want the web leaf's", v.Leaf.Make)
 	}
-	shaped := []string{"static", "contract", "e2e", "a11y", "pages", "screens-build", "screens", "fidelity"}
+	shaped := []string{"static", "contract", "e2e", "a11y", "pages", "screens-build", "screens", "fidelity", "accept"}
 	for name, argv := range v.Checks {
 		if want := slices.Contains(shaped, name); want != (len(argv) == 2 && argv[1] == "standalone") {
 			t.Errorf("check %s of the standalone shape is %v; shaped: %v", name, argv, want)
@@ -237,4 +238,109 @@ func TestStandaloneContractIsKeptOnceTheAppHasOne(t *testing.T) {
 		}
 		refused(t, dir, "outside-api.url names an outside API")
 	})
+}
+
+// acceptIn runs the acceptance check in a project of files, with the word or none, and gives what it called. No API can be
+// built there: go fails.
+func acceptIn(t *testing.T, files map[string]string, word []string, env ...string) (int, string, string) {
+	t.Helper()
+	needPython(t)
+	bin := shapeTools(t)
+	stub(t, bin, "oasdiff", `echo "oasdiff $*" >> "$(dirname "$0")/calls.log"`+"\n")
+	stub(t, bin, "go", `echo "go $*" >> "$(dirname "$0")/calls.log"; exit 1`+"\n")
+	db, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	env = append([]string{"YGG_DB_HOST=127.0.0.1", "YGG_DB_PORT=" + strconv.Itoa(db.Addr().(*net.TCPAddr).Port), "YGG_API_PORT=" + strconv.Itoa(freePort(t)),
+		"YGG_APP_PORT=" + strconv.Itoa(freePort(t)), "YGG_E2E_WAIT=5"}, env...)
+	code, out := shaped(t, leaf(t, files), bin, "accept-e2e.sh", word, env...)
+	return code, out, calls(bin)
+}
+
+// The word decides, never the layout: a website that consumes nothing is checked as such beside an API, wherever it lies.
+func TestAcceptTakesItsShapeFromTheCommand(t *testing.T) {
+	t.Parallel()
+	files := map[string]string{"repos/api/openapi.yaml": "openapi: 3.1.0\n", "repos/api/cmd/api/main.go": "package main\n",
+		"apps/site/contracts/api.openapi.yaml": "openapi: 3.1.0\n", "repos/web/contracts/api.openapi.yaml": "openapi: 3.1.0\n"}
+	for _, web := range []string{"apps/site", "repos/web"} {
+		code, out, got := acceptIn(t, files, alone, "YGG_WEB_DIR="+web)
+		if code != 0 || !strings.Contains(got, "vite build config=standalone") || !strings.Contains(got, "prism mock") || strings.Contains(got, "oasdiff") || strings.Contains(got, "go ") {
+			t.Errorf("standalone at %s: exit %d, calls:\n%s\n%s", web, code, got, out)
+		}
+	}
+	if code, out, got := acceptIn(t, files, nil); code == 0 || !strings.Contains(got, "oasdiff breaking repos/web/contracts/api.openapi.yaml repos/api/openapi.yaml") || !strings.Contains(got, "go build") {
+		t.Errorf("with no word: exit %d, want the API compared and built, calls:\n%s\n%s", code, got, out)
+	}
+}
+
+// Without the word the website has an API. A layout with none was once taken for a website of its own, and passed against a
+// mock.
+func TestAcceptFailsWithoutTheAPI(t *testing.T) {
+	t.Parallel()
+	files := map[string]string{"repos/web/contracts/api.openapi.yaml": "openapi: 3.1.0\n"}
+	for _, c := range []struct {
+		word []string
+		env  []string
+		want []string
+	}{
+		{nil, nil, []string{"the website repos/web consumes an API", "no folder repos/api", "umbrella.yaml"}},
+		{nil, []string{"YGG_WEB_DIR=repos/web", "YGG_API_DIR=services/api"}, []string{"no folder services/api"}},
+		{alone, []string{"YGG_WEB_DIR=apps/site"}, []string{"no website at apps/site"}},
+	} {
+		code, out, got := acceptIn(t, files, c.word, c.env...)
+		if code == 0 || got != "" {
+			t.Errorf("%v %v: exit %d, calls %q\n%s", c.word, c.env, code, got, out)
+		}
+		for _, w := range c.want {
+			if !strings.Contains(out, w) {
+				t.Errorf("%v %v does not say %q:\n%s", c.word, c.env, w, out)
+			}
+		}
+	}
+}
+
+// An older ygg gives no folder, and one command for all websites of the project. The word beside an API may then be meant
+// for another website, so a mock never stands in for the API of repos/web.
+func TestAcceptOfAnOlderYggIsNoSilentPass(t *testing.T) {
+	t.Parallel()
+	files := map[string]string{"repos/api/openapi.yaml": "openapi: 3.1.0\n", "repos/web/contracts/api.openapi.yaml": "openapi: 3.1.0\n"}
+	if code, out, got := acceptIn(t, files, alone); code == 0 || got != "" || !strings.Contains(out, "update ygg") {
+		t.Errorf("exit %d, calls %q\n%s", code, got, out)
+	}
+	delete(files, "repos/api/openapi.yaml")
+	if code, out, _ := acceptIn(t, files, alone); code != 0 {
+		t.Errorf("a project of one website alone: exit %d\n%s", code, out)
+	}
+}
+
+// The scenarios check reads no word: the start it shares with the acceptance check takes its shape from the layout.
+func TestTheScenariosCheckTakesItsShapeFromTheLayout(t *testing.T) {
+	t.Parallel()
+	check, err := os.ReadFile(filepath.Join("devcontainer", "checks", "accept-scenarios.sh"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(check), "ygg_product_shape") || strings.Contains(string(check), "ygg_shape") {
+		t.Error("accept-scenarios.sh takes its shape from a word")
+	}
+	checks, err := filepath.Abs(filepath.Join("devcontainer", "checks"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	probe := filepath.Join(t.TempDir(), "probe.sh")
+	body := "set -euo pipefail\nYGG_CHECK_NAME=scenarios\n. " + checks + "/web-configs.sh\n. " + checks + "/lib/result.sh\n. " + checks +
+		"/lib/product.sh\necho \"has_api=$has_api standalone=${ygg_standalone:-0}\"\n"
+	if err := os.WriteFile(probe, []byte(body), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	web := map[string]string{"repos/web/package.json": "{}"}
+	if code, out := runScript(t, probe, leaf(t, web), ""); code != 0 || !strings.Contains(out, "has_api=0 standalone=1") {
+		t.Errorf("with no API: exit %d\n%s", code, out)
+	}
+	web["repos/api/openapi.yaml"] = "openapi: 3.1.0\n"
+	if code, out := runScript(t, probe, leaf(t, web), ""); code != 0 || !strings.Contains(out, "has_api=1 standalone=0") {
+		t.Errorf("with an API: exit %d\n%s", code, out)
+	}
 }

@@ -26,6 +26,9 @@ A web leaf that consumes no leaf is standalone: another template (`templates/web
 HTML for each address, and a ladder that also reads each page with scripts off. See
 [the standalone shape](docs/architecture.md#the-standalone-shape).
 
+**Update `ygg` before you pin 0.4.0.** From 0.4.0 the acceptance check is told which website it checks. An older `ygg`
+runs it once, on `repos/web`, and says nothing about a second website of the project, which then goes unchecked.
+
 The template carries a `Containerfile` and a `.dockerignore`: two stages on the dev container's Node image, the
 first running `release.sh`, the second serving the bundle with `run.sh` as user `node` on port 3000. `pack.yaml`
 lists the leaf's runtime settings (`PORT`, `HOST`, `API_URL`, `S3_ENDPOINT`, `S3_BUCKET`), all read by `serve.mjs`,

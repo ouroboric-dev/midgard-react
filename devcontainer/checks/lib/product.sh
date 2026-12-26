@@ -4,7 +4,8 @@
 # acceptance run starts it. The API leaf is built and run against the sandbox's Postgres and S3, and the web app is
 # built and served by the baked server. With no API leaf the web app is standalone: it is built with the standalone
 # config and served by the standalone server, against a mock of its copy of an outside API's contract (Prism), or
-# forwarding nothing when it has no copy. The project's layout says which, never a file of the web leaf. accept-e2e.sh runs the steps one by one, with
+# forwarding nothing when it has no copy. The pack's command says which in accept-e2e.sh, and the project's layout in
+# accept-scenarios.sh, never a file of the web leaf. accept-e2e.sh runs the steps one by one, with
 # its fidelity check between the web app's build and its start; a check that starts the product as one step calls
 # ygg_product_start, and then a start that fails is one failure, "the product did not start" (ygg_product_stop).
 # The leaves are at repos/api and repos/web unless YGG_API_DIR and YGG_WEB_DIR say otherwise. The caller traps its
@@ -14,9 +15,14 @@ api="${YGG_API_DIR:-repos/api}" web="${YGG_WEB_DIR:-repos/web}" wait_s="${YGG_E2
 api_port="${YGG_API_PORT:-8080}" app_port="${YGG_APP_PORT:-4173}"
 db_host="${YGG_DB_HOST:-postgres}" db_port="${YGG_DB_PORT:-5432}"
 s3_endpoint="${YGG_S3_ENDPOINT:-http://s3:8333}" s3_bucket=ygg-store
+# ygg_product_shape is "word" for a caller that read its shape from the pack's command (ygg_shape), and the layout else.
 has_api=1
-[ -e "$api" ] || has_api=0
-[ "$has_api" -eq 1 ] || ygg_use_standalone
+if [ "${ygg_product_shape:-layout}" = word ]; then
+  [ -z "$ygg_standalone" ] || has_api=0
+else
+  [ -e "$api" ] || has_api=0
+  [ "$has_api" -eq 1 ] || ygg_use_standalone
+fi
 log="" pids=() store="" ygg_product_starting=""
 
 # ygg_product_begin refuses a port a server of an earlier run may still hold, and makes the folder of the logs.
