@@ -240,7 +240,7 @@ change proposal `2026-10-17-realm-leaf-naming`).
 - The UI checks (spec §9.5): `web-tokens.sh` (the check `tokens`, first in the ladder) installs nothing and runs
   nothing of the leaf; its reader is `devcontainer/checks/lib/tokens.mjs` (Node's standard library). Design copy:
   the sha256 of `design/`, computed as Odin computes it, must be the one Odin gives in `YGG_DESIGN_SHA256` from the
-  run's record; with none given the check fails, and a link or a git file in `design/` fails it. Token use: no colour
+  run's record, of the run's design input or, without one, of the leaf's own `design/` when the run started; with none given the check fails, and a link or a git file in `design/` fails it. Token use: no colour
   (hex, a colour function, a named colour in a style), font family, font size, radius, shadow or duration written as
   a value, in CSS, in a style a script or a page names, in a Tailwind arbitrary value, or in a stock class that holds
   one; a custom property the source defines is judged where such a value reads it. It reads `src/` (not the generated

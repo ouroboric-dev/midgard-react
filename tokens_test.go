@@ -322,7 +322,8 @@ func TestTheDesignCopyIsTheRunsDesignInput(t *testing.T) {
 		t.Parallel()
 		for name, dir := range map[string]string{"with design/": uiLeaf(t, map[string]string{".env": designEnv + "=" + fixtureHash + "\n", "design.sha256": fixtureHash}),
 			"without": repo(t, map[string]string{"package.json": "{}"})} {
-			if code, out := script(t, dir, "", "web-tokens.sh", designEnv+"="); code == 0 || !strings.Contains(out, designEnv) {
+			if code, out := script(t, dir, "", "web-tokens.sh", designEnv+"="); code == 0 || !strings.Contains(out, designEnv) ||
+				!strings.Contains(out, "commit a whole design input at design/ to main, or start the run with --design") {
 				t.Errorf("%s: exit %d\n%s", name, code, out)
 			}
 		}

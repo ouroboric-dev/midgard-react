@@ -1,5 +1,6 @@
 // tokens.mjs is the UI check of a web leaf (spec §9.5), run in the leaf's top folder by web-tokens.sh:
-//   design copy: design/ is the run's design input, by the hash the run gives in YGG_DESIGN_SHA256;
+//   design copy: design/ is the run's design input or, without one, what it was when the run started, by the hash
+//                the run gives in YGG_DESIGN_SHA256;
 //   token use:   the product's source sets no colour, font family, font size, radius, shadow or duration of its own.
 // The product's source is src/ (without the generated src/theme.css), index.html, the stylesheets, pages and scripts
 // of public/, and any code or style file of the leaf that one of those imports. The leaf is untrusted: nothing of it
@@ -36,7 +37,7 @@ function designCopy() {
   const want = process.env.YGG_DESIGN_SHA256 ?? "";
   const say = (file, message) => add(file, 1, "design-copy", message);
   if (!/^[0-9a-f]{64}$/.test(want)) {
-    say("design", "the run gave no hash of a design input (YGG_DESIGN_SHA256), so design/ cannot be compared with it; a run with a leaf that has a user interface is started with --design");
+    say("design", "the run gave no hash of a design input (YGG_DESIGN_SHA256), so design/ cannot be compared with it: the run was started without --design, and this website had no whole design input at design/ then; no task can mend this: commit a whole design input at design/ to main, or start the run with --design, and start a new run");
     return;
   }
   const top = stat("design");
