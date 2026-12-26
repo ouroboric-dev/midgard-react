@@ -79,7 +79,7 @@ function designCopy() {
   }
   const got = hash.digest("hex");
   if (got === want && !bad) return;
-  const why = `design/ differs from the design that the run recorded (sha256:${want}, this is sha256:${got}); no task changes it: put it back as the task found it (git show main:<file> > <file>) and delete what was added; when that does not help, a person changed design/ on main during the run: start a new run`;
+  const why = `design/ differs from the design that the run recorded (sha256:${want}, this is sha256:${got}); no task changes it: put it back as the task found it (git show main:<file> > <file>) and delete what was added; if main has another design/ than the task started from, change nothing and say so`;
   const changed = changedSinceMain();
   if (changed.length === 0) say("design", why);
   for (const file of changed) say(file, why);

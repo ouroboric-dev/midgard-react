@@ -314,7 +314,7 @@ func TestTheDesignCopyIsTheRunsDesignInput(t *testing.T) {
 		t.Parallel()
 		code, out := tokens(t, uiLeaf(t, nil), designEnv+"="+fixtureAltHash)
 		if code == 0 || !strings.Contains(out, "design:1: design-copy:") || !strings.Contains(out, fixtureAltHash) ||
-			!strings.Contains(out, "a person changed design/ on main during the run: start a new run") {
+			!strings.Contains(out, "if main has another design/ than the task started from, change nothing and say so") {
 			t.Errorf("exit %d\n%s", code, out)
 		}
 	})
