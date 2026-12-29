@@ -13,7 +13,7 @@ permissions:
 jobs:
   # The tests run in three shards, in parallel: the names `go test -list` prints, sorted, are dealt out in turn, so
   # every test is in exactly one shard and a new test needs no change here. The job "test" is the gate: the branch
-  # ruleset requires it, and it passes only when every shard and the lint job passed.
+  # ruleset requires it, and it passes only when every shard and the go-lint job passed.
   shards:
     name: shard ${{ matrix.shard }}
     runs-on: ubuntu-24.04
@@ -68,7 +68,7 @@ jobs:
           names=$(run "go test -list '.*' ./..." | grep -E '^Test' | sort | awk -v n="$SHARD" "$deal")
           [ -n "$names" ] || { echo "no tests in shard $SHARD"; exit 1; }
           run "go test -race -v -timeout 25m -run '^($names)\$' ./..."
-  lint:
+  go-lint:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     container:
@@ -107,7 +107,7 @@ jobs:
       - name: govulncheck
         run: go run golang.org/x/vuln/cmd/govulncheck@v1.8.0 ./...
   test:
-    needs: [shards, lint]
+    needs: [shards, go-lint]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -115,5 +115,5 @@ jobs:
       - name: every job passed
         env:
           SHARDS: ${{ needs.shards.result }}
-          LINT: ${{ needs.lint.result }}
+          LINT: ${{ needs.go-lint.result }}
         run: '[ "$SHARDS" = success ] && [ "$LINT" = success ]'
